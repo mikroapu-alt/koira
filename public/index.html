@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Koira 🐕 – korttipeli verkossa</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  :root {
+    --felt: #3a2214; --felt-dark: #1c1109; --felt-light: #8a4a17;
+    --ink: #fff4e6; --muted: #dcc3a6; --gold: #ff9f1c; --gold2: #ffc23d; --red: #d42a2a; --black: #1b1410;
+    --card: #fffaf0; --danger: #e0473c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: #1c1109; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(ellipse at 50% -10%, var(--felt-light) 0%, var(--felt) 45%, var(--felt-dark) 100%) fixed;
+    min-height: 100vh;
+    font-size: 19px;
+  }
+  button {
+    font: inherit; border: 0; border-radius: 12px; padding: 13px 22px; cursor: pointer; font-size: 20px;
+    background: linear-gradient(#ffb547, #ff8c00); color: #2b1400; font-weight: 700;
+    box-shadow: 0 2px 0 rgba(0,0,0,.25); transition: transform .08s, filter .15s;
+  }
+  button:hover { filter: brightness(1.06); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: default; filter: none; transform: none; }
+  button.ghost { background: rgba(255,255,255,.12); color: var(--ink); box-shadow: none; }
+  button.small { padding: 7px 13px; font-size: 16px; border-radius: 9px; }
+  button.danger { background: var(--danger); color: white; }
+  input[type=text] {
+    font: inherit; padding: 11px 13px; border-radius: 10px; border: 2px solid rgba(255,255,255,.2);
+    background: rgba(0,0,0,.2); color: var(--ink); width: 100%; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--gold); }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 14px 14px 40px; }
+  .panel { background: rgba(0,0,0,.22); border-radius: 16px; padding: 18px; margin: 12px 0; }
+  h1 { font-size: 48px; margin: 24px 0 4px; letter-spacing: .5px; }
+  h2 { font-size: 23px; margin: 0 0 12px; color: var(--gold); }
+  .muted { color: var(--muted); font-size: 17px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .hidden { display: none !important; }
+
+  /* --- aula */
+  .seat { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: rgba(255,255,255,.06); margin-bottom: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #7bd88f; flex: none; }
+  .dot.off { background: #888; }
+  .code { font-size: 30px; font-weight: 800; letter-spacing: 6px; color: var(--gold); }
+  table.scores { width: 100%; border-collapse: collapse; font-size: 18px; }
+  table.scores th, table.scores td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.1); }
+  table.scores td.n, table.scores th.n { text-align: right; }
+
+  /* --- peli */
+  .topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .phase { font-weight: 700; background: rgba(0,0,0,.25); padding: 8px 16px; border-radius: 99px; font-size: 20px; }
+  .opps { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .opp {
+    min-width: 160px; padding: 10px 16px; border-radius: 14px; background: rgba(0,0,0,.25);
+    border: 3px solid transparent; font-size: 18px; position: relative;
+  }
+  .opp.turn { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255,159,28,.22); }
+  .opp.out { opacity: .55; }
+  .opp .name { font-size: 21px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+  .opp .stats { color: var(--muted); font-size: 17px; margin-top: 2px; }
+  .badge { font-size: 14px; padding: 2px 9px; border-radius: 99px; background: rgba(255,255,255,.15); font-weight: 600; }
+  .badge.gold { background: var(--gold); color: #2b1400; }
+  .badge.red { background: var(--danger); color: white; }
+
+  .table {
+    margin: 16px 0; min-height: 290px; border-radius: 22px; padding: 16px;
+    background: rgba(0,0,0,.22); box-shadow: inset 0 0 50px rgba(0,0,0,.35); border: 2px solid rgba(255,159,28,.2);
+    display: flex; gap: 20px; align-items: center;
+  }
+  .side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 120px; font-size: 16px; color: var(--muted); text-align: center; }
+  .trick { flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .trickrow { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: flex-end; }
+  .trickrow .warlabel { align-self: center; padding: 0 4px; }
+  .play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .play .who { font-size: 16px; color: var(--muted); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .play .cards { display: flex; }
+  .play .cards .card + .card { margin-left: -50px; }
+  .play.top .card { box-shadow: 0 0 0 3px var(--gold), 0 4px 10px rgba(0,0,0,.35); }
+  .caption { font-size: 18px; color: var(--muted); }
+  .last { opacity: .55; }
+  .warlabel { font-size: 22px; font-weight: 800; color: var(--gold); letter-spacing: 2px; }
+  .bigsuit { font-size: 72px; line-height: 1; background: var(--card); border-radius: 14px; width: 100px; height: 100px; display: grid; place-items: center; }
+
+  .card {
+    width: 84px; height: 122px; border-radius: 10px; background: var(--card); color: var(--black);
+    position: relative; flex: none; box-shadow: 0 3px 8px rgba(0,0,0,.35); user-select: none;
+    border: 1px solid rgba(0,0,0,.15);
+  }
+  .card.red { color: var(--red); }
+  .card .r { position: absolute; top: 6px; left: 8px; font-weight: 800; font-size: 28px; line-height: 1; }
+  .card .s1 { position: absolute; top: 36px; left: 8px; font-size: 22px; line-height: 1; }
+  .card .s { position: absolute; bottom: 8px; right: 9px; font-size: 46px; line-height: 1; }
+  .card.back { background: repeating-linear-gradient(45deg, var(--red) 0 4px, #fff 4px 7px); border: 5px solid #fff; box-shadow: inset 0 0 0 2px var(--red), 0 3px 8px rgba(0,0,0,.35); }
+  .card.trumpcard { outline: 2px dashed var(--gold); outline-offset: 2px; }
+
+  .status { text-align: center; font-size: 24px; font-weight: 700; min-height: 32px; margin: 6px 0 10px; }
+  .status.me { color: var(--gold); }
+  .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 20px 6px 6px; min-height: 150px; }
+  .hand .card { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  .hand .card:hover { transform: translateY(-4px); }
+  .hand .card.sel { transform: translateY(-20px); box-shadow: 0 0 0 4px var(--gold), 0 8px 14px rgba(0,0,0,.4); }
+  .hand.disabled .card { cursor: default; }
+  .actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  details.log { margin-top: 18px; font-size: 16px; color: var(--muted); }
+  details.log summary { cursor: pointer; }
+  details.log div { max-height: 220px; overflow: auto; padding: 8px 0; line-height: 1.55; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 16px; z-index: 10; }
+  .overlay .panel { max-width: 560px; width: 100%; background: var(--felt-dark); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .placement { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 21px; }
+  .placement.koira { color: var(--gold); font-weight: 800; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #2b1310; color: #ffd9d4;
+    padding: 14px 22px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 20; max-width: 92vw; font-size: 19px;
+  }
+  .banner { background: #6b2b20; padding: 8px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 14px; }
+  .rules li { margin-bottom: 4px; }
+
+  /* logo */
+  .logo { display: block; margin: 10px auto 0; width: min(300px, 70vw); filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); }
+  .logo.mid { width: min(190px, 50vw); }
+  .toplogo { height: 54px; width: auto; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+  .tagline { text-align: center; }
+
+  /* ääni­napit */
+  #controls { position: fixed; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 15; }
+  #controls button { width: 46px; height: 46px; padding: 0; font-size: 22px; border-radius: 50%; background: rgba(0,0,0,.45); color: var(--ink); box-shadow: none; }
+  #controls button.off { opacity: .45; }
+  .wrap { padding-top: 62px; }
+
+  /* chatti */
+  #chatBtn { position: fixed; right: 16px; bottom: 16px; z-index: 16; width: 62px; height: 62px; border-radius: 50%; padding: 0; font-size: 28px; }
+  #chatBtn .unread { position: absolute; top: -4px; right: -4px; background: var(--danger); color: #fff; font-size: 14px; min-width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; padding: 0 6px; }
+  #chatPanel {
+    position: fixed; right: 16px; bottom: 90px; width: min(380px, calc(100vw - 32px)); height: min(480px, 65vh); z-index: 16;
+    background: #24160d; border: 2px solid rgba(255,159,28,.35); border-radius: 16px; display: flex; flex-direction: column;
+    box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  }
+  #chatPanel .head { padding: 10px 14px; font-weight: 800; color: var(--gold); display: flex; align-items: center; }
+  #chatMsgs { flex: 1; overflow-y: auto; padding: 4px 14px; font-size: 17px; line-height: 1.4; }
+  #chatMsgs .m { margin: 6px 0; word-wrap: break-word; }
+  #chatMsgs .m b { color: var(--gold2); }
+  #chatMsgs .m.mine b { color: #9fe0a8; }
+  #chatMsgs .t { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  #chatPanel .quick { display: flex; gap: 6px; padding: 6px 10px 0; flex-wrap: wrap; }
+  #chatPanel .quick button { padding: 4px 10px; font-size: 18px; background: rgba(255,255,255,.1); color: var(--ink); box-shadow: none; }
+  #chatPanel form { display: flex; gap: 6px; padding: 10px; }
+  #chatPanel input { font-size: 17px; padding: 10px 12px; }
+  #chatPanel form button { padding: 10px 14px; font-size: 18px; }
+  .wrap { padding-bottom: 100px; }
+
+  @media (max-width: 600px) {
+    body { font-size: 17px; }
+    .card { width: 60px; height: 88px; }
+    .card .r { font-size: 21px; } .card .s1 { top: 27px; font-size: 16px; } .card .s { font-size: 32px; bottom: 5px; right: 6px; }
+    .play .cards .card + .card { margin-left: -36px; }
+    .status { font-size: 20px; }
+    .opp .name { font-size: 18px; } .opp .stats { font-size: 15px; }
+    .hand { gap: 4px; }
+    .table { flex-direction: column; gap: 10px; padding: 12px; }
+    .side { flex-direction: row; min-width: 0; }
+    .opp { min-width: 0; flex: 1 1 40%; padding: 6px 9px; }
+    h1 { font-size: 32px; }
+  }
+
+  /* ================= koko ruudun asettelu ================= */
+  :root { --cw: clamp(62px, min(12.5vh, 8.4vw), 150px); --chatw: 340px; }
+  .card { width: var(--cw); height: calc(var(--cw) * 1.45); border-radius: calc(var(--cw) * .1); }
+  .card .r { top: 6%; left: 9%; font-size: calc(var(--cw) * .34); }
+  .card .s1 { top: 31%; left: 9%; font-size: calc(var(--cw) * .26); }
+  .card .s { bottom: 6%; right: 8%; font-size: calc(var(--cw) * .56); }
+  .card.back { border-width: calc(var(--cw) * .06); }
+  .play .cards .card + .card { margin-left: calc(var(--cw) * -.62); }
+
+  /* aloitusruutu */
+  .wrap.home-mode { padding: 12px; max-width: none; }
+  .home { min-height: calc(100vh - 24px); display: grid; align-content: center; justify-items: center; gap: 16px; }
+  .home .logo { width: auto; height: min(32vh, 300px); margin: 0; }
+  .home .box { width: min(540px, 100%); background: rgba(0,0,0,.28); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+  .home .box h2 { margin: 0; }
+  .home .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 16px; }
+  .home .or::before, .home .or::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.15); }
+  .home .tagline { font-size: 17px; text-align: left; }
+  .home .bigbtn { font-size: 22px; padding: 15px; width: 100%; }
+  @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+    .home { grid-template-columns: auto minmax(380px, 540px); justify-content: center; align-items: center; column-gap: 56px; }
+    .home .logo { height: min(78vh, 640px); }
+  }
+
+  /* peli koko ruudulle */
+  .wrap.game-mode { max-width: none; height: 100vh; height: 100dvh; padding: 8px 14px 8px; display: flex; flex-direction: column; overflow: hidden; }
+  .game-mode .topbar { margin: 0 112px 4px 0; flex: none; }
+  .game-mode .phase { font-size: clamp(18px, 2.6vh, 26px); }
+  .game-mode .opps { flex: none; }
+  .game-mode .opp { padding: 8px 16px; }
+  .game-mode .opp .name { font-size: clamp(19px, 2.8vh, 28px); }
+  .game-mode .opp .stats { font-size: clamp(15px, 2.1vh, 21px); }
+  .game-mode .badge { font-size: clamp(13px, 1.7vh, 17px); }
+  .game-mode .table { flex: 1 1 auto; min-height: 0; margin: 8px 0 6px; overflow: hidden; }
+  .game-mode .side { font-size: clamp(14px, 2vh, 20px); }
+  .game-mode .play .who { font-size: clamp(15px, 2.1vh, 21px); max-width: 160px; }
+  .game-mode .caption { font-size: clamp(16px, 2.3vh, 23px); }
+  .game-mode .warlabel { font-size: clamp(20px, 3vh, 30px); }
+  .statusrow { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; min-height: 54px; }
+  .game-mode .status { margin: 0; font-size: clamp(20px, 3.2vh, 34px); min-height: 0; }
+  .game-mode .actions { margin: 0; }
+  .game-mode .actions button { font-size: clamp(18px, 2.5vh, 24px); }
+  .game-mode .hand { flex: none; display: block; padding: 24px 0 2px; min-height: 0; }
+  .handrow { display: flex; justify-content: center; }
+  .handrow + .handrow { margin-top: calc(var(--cw) * -0.7); }
+  .handrow .card + .card { margin-left: var(--step, 8px); }
+  .hand .card.sel { position: relative; z-index: 5; }
+  .mebar { flex: none; text-align: center; font-size: clamp(17px, 2.3vh, 23px); margin-top: 2px; }
+  .mebar .muted { font-size: inherit; }
+
+  /* nuolaiseva logo */
+  .logowrap { position: relative; display: block; aspect-ratio: 551 / 640; }
+  .logowrap .logoimg { display: block; width: 100%; height: 100%; }
+  .logowrap .tongue { position: absolute; left: 52.632%; top: 21.094%; width: 10.163%; transform-origin: 40% 6%; pointer-events: none; }
+  .logowrap.licking { animation: headbob .9s ease-in-out; }
+  .logowrap.licking .tongue { animation: lick .9s ease-in-out; }
+  .tonguehit { position: absolute; left: 47%; top: 16%; width: 22%; height: 17%; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; cursor: pointer; }
+  .tonguehit:hover { filter: none; }
+  .logowrap.small { cursor: pointer; flex: none; }
+  .logowrap.small .tonguehit { inset: 0; width: 100%; height: 100%; border-radius: 0; }
+  @keyframes lick {
+    0% { transform: none; }
+    15% { transform: translateY(4%) scale(1.05, 1.9) rotate(-6deg); }
+    35% { transform: translateY(10%) scale(1.12, 2.7) rotate(12deg); }
+    55% { transform: translateY(8%) scale(1.06, 2.3) rotate(-10deg); }
+    78% { transform: translateY(3%) scale(1, 1.4) rotate(4deg); }
+    100% { transform: none; }
+  }
+  @keyframes headbob { 0%, 100% { transform: none; } 30% { transform: rotate(-2deg) translateY(-1%); } 62% { transform: rotate(2deg); } }
+
+  /* ajastin */
+  .timer { font-size: clamp(18px, 2.6vh, 26px); font-weight: 800; padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
+  .timer.urgent { background: var(--danger); color: #fff; animation: blink .5s infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  select { font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.35); color: var(--ink); border: 2px solid rgba(255,255,255,.2); }
+
+  a.btn { display: inline-block; text-decoration: none; border-radius: 12px; padding: 13px 22px; font-size: 20px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  a.btn.wa { background: #25d366; color: #06301a; }
+  a.btn.wa:hover { filter: brightness(1.06); }
+
+  /* kerätyt pinot ja kaatokasa */
+  .opp { display: flex; align-items: flex-end; gap: 12px; }
+  .oppmain { min-width: 0; }
+  .pile { position: relative; width: 38px; flex: none; }
+  .pile i { position: absolute; left: 0; width: 34px; height: 46px; border-radius: 5px;
+    background: repeating-linear-gradient(45deg, var(--red) 0 3px, #fff 3px 5px); border: 3px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .pile .empty { position: absolute; bottom: 0; left: 0; width: 34px; height: 46px; border-radius: 5px; border: 2px dashed rgba(255,255,255,.18); }
+  .pile b { position: absolute; left: 0; width: 34px; bottom: 12px; text-align: center; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; z-index: 2; }
+  .pile.inline { display: inline-block; vertical-align: bottom; margin-right: 10px; }
+  .table { position: relative; }
+  .discard { position: absolute; top: 14px; right: 18px; width: 130px; height: 120px; pointer-events: none; }
+  .discard i { position: absolute; width: 46px; height: 66px; border-radius: 6px;
+    background: repeating-linear-gradient(45deg, var(--red) 0 3px, #fff 3px 6px); border: 4px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+
+  /* aula */
+  .wrap.lobby-mode { max-width: 1300px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 14px 18px; overflow: hidden; }
+  .bglogo { position: fixed; inset: 0; background: url(/logo.png) center / auto min(90vh, 900px) no-repeat; opacity: .11; pointer-events: none; z-index: 0; }
+  .lobby-mode > :not(.bglogo) { position: relative; z-index: 1; }
+  .lobby-mode .panel { background: rgba(20,10,4,.55); margin: 0; backdrop-filter: blur(1px); }
+  .lobbyhead { display: flex; gap: 22px; align-items: center; margin: 0 110px 14px 0 !important; flex: none; }
+  .lobbyhead .link { font-size: 16px; color: var(--muted); word-break: break-all; }
+  .lobbygrid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+  .lobbygrid > .panel, .lobbygrid .col { min-height: 0; overflow: auto; }
+  .lobbygrid .col { display: flex; flex-direction: column; gap: 14px; }
+  .lobby-mode .seat { font-size: 21px; padding: 10px 12px; }
+  .startbox { text-align: center; }
+  .startbox button.go { font-size: 26px; padding: 16px 46px; }
+  @media (max-width: 800px) {
+    .wrap.lobby-mode { height: auto; min-height: 100vh; overflow: visible; padding-bottom: 90px; }
+    .lobbygrid { grid-template-columns: 1fr; }
+    .lobbyhead { flex-wrap: wrap; gap: 10px; margin-right: 100px !important; }
+  }
+
+  /* chatti telakoituna isolla näytöllä */
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { padding: 6px 9px; font-size: 15px; white-space: nowrap; background: transparent; color: var(--muted); box-shadow: none; border-radius: 8px; }
+  .tabs button.on { background: rgba(255,159,28,.18); color: var(--gold); }
+  #logMsgs { flex: 1; overflow-y: auto; padding: 4px 14px 12px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  @media (min-width: 1000px) {
+    body.inroom { padding-right: var(--chatw); }
+    body.inroom #chatBtn { display: none; }
+    body.inroom #chatPanel { display: flex !important; right: 0; top: 0; bottom: 0; width: var(--chatw); height: auto; border-radius: 0; border-width: 0 0 0 2px; box-shadow: none; }
+    body.inroom #chatClose { display: none; }
+    body.inroom #controls { right: calc(var(--chatw) + 12px); }
+    body.inroom .bglogo { right: var(--chatw); }
+  }
+  @media (max-width: 600px) {
+    .discard { width: 80px; height: 70px; top: 6px; right: 6px; }
+    .discard i { width: 28px; height: 40px; border-width: 3px; }
+    :root { --cw: clamp(46px, min(10.5vh, 15vw), 84px); }
+    .game-mode .topbar { margin-right: 104px; }
+    .home .logo { height: 26vh; }
+    .wrap.game-mode { padding-bottom: 80px; }
+    .game-mode .table { flex-direction: row; min-height: 170px; gap: 10px; padding: 10px; }
+    .game-mode .side { flex-direction: column; min-width: 56px; font-size: 13px; }
+    .game-mode .bigsuit { font-size: 40px; width: 56px; height: 56px; }
+    .game-mode .opp { flex: 1 1 30%; padding: 5px 8px; }
+    .game-mode .opp .name { font-size: 17px; } .game-mode .opp .stats { font-size: 14px; }
+    .game-mode .status { font-size: 19px; text-align: center; }
+    .statusrow { gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="toast" class="toast hidden"></div>
+<div id="controls">
+  <button id="musicBtn" title="Musiikki päävalikossa">🎵</button>
+  <button id="sfxBtn" title="Ääniefektit">🔊</button>
+</div>
+<div id="chatRoot" class="hidden">
+  <button id="chatBtn" title="Chatti">💬</button>
+  <div id="chatPanel" class="hidden">
+    <div class="head"><div class="tabs"><button id="tabChat" class="on">💬 Chatti</button><button id="tabLog">📜 Tapahtumat</button></div><span class="grow"></span><button class="small ghost" id="chatClose">✕</button></div>
+    <div id="chatMsgs"></div>
+    <div id="logMsgs" class="hidden"></div>
+    <div class="quick" id="chatQuick"></div>
+    <form id="chatForm"><input type="text" id="chatInput" maxlength="200" placeholder="Kirjoita viesti…" autocomplete="off"><button>➤</button></form>
+  </div>
+</div>
+
+<script>
+'use strict';
+const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const SUITNAME = { S: 'pata', H: 'hertta', D: 'ruutu', C: 'risti' };
+const RANK = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const $app = document.getElementById('app');
+
+const params = new URLSearchParams(location.search);
+let roomCode = (params.get('r') || '').toUpperCase();
+let tok = roomCode ? localStorage.getItem('koira:' + roomCode) : null;
+let data = null;      // viimeisin tila palvelimelta
+let selected = [];    // valitut kortit
+let es = null, errCount = 0;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+async function api(op, extra = {}) {
+  try {
+    const res = await fetch('/api', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op, room: roomCode, token: tok, ...extra }),
+    });
+    const j = await res.json();
+    if (!res.ok) { toast(j.error || 'Virhe'); play('error'); return null; }
+    return j;
+  } catch (e) { toast('Ei yhteyttä palvelimeen.'); return null; }
+}
+
+function enterRoom(code, token) {
+  roomCode = code; tok = token;
+  chatSeen = Number(localStorage.getItem('koira:chatSeen:' + code) || 0); chatShownSeq = -1; chatRenderedId = 0;
+  localStorage.setItem('koira:' + code, token);
+  history.replaceState(null, '', '?r=' + code);
+  connect();
+}
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource(`/api/events?room=${encodeURIComponent(roomCode)}&token=${encodeURIComponent(tok)}`);
+  es.onmessage = ev => {
+    errCount = 0; data = JSON.parse(ev.data);
+    const d = data.room.turnDeadlineIn;
+    turnDeadline = d == null ? null : Date.now() + d;
+    render();
+  };
+  es.onerror = async () => {
+    errCount++;
+    if (errCount === 2 || errCount % 10 === 0) {
+      // Onko huone vielä olemassa?
+      const r = await fetch(`/api/check?room=${encodeURIComponent(roomCode)}&token=${encodeURIComponent(tok)}`).catch(() => null);
+      if (r && r.status === 404) {
+        es.close(); es = null; localStorage.removeItem('koira:' + roomCode); data = null; tok = null;
+        toast('Huonetta ei enää ole. Luo uusi tai liity toiseen.');
+        renderHome(); return;
+      }
+    }
+    render();
+  };
+}
+
+// ---------------------------------------------------------------- kortit
+function cardHTML(c, extra = '') {
+  if (!c) return `<div class="card back ${extra}"></div>`;
+  const red = c.s === 'H' || c.s === 'D';
+  return `<div class="card ${red ? 'red' : ''} ${extra}" data-id="${c.id}" title="${(RANK[c.r] || c.r) + SUIT[c.s]}">
+    <span class="r">${RANK[c.r] || c.r}</span><span class="s1">${SUIT[c.s]}</span><span class="s">${SUIT[c.s]}</span></div>`;
+}
+const cname = c => (RANK[c.r] || c.r) + SUIT[c.s];
+
+// ---------------------------------------------------------------- aloitus
+function renderHome() {
+  data = null; updateMusic(); updateChat();
+  $app.className = 'wrap home-mode';
+  const name = localStorage.getItem('koira:name') || '';
+  $app.innerHTML = `<div class="home">
+    ${logoHTML('logo')}
+    <div class="box">
+      <div class="muted tagline">Suomalainen korttipeli verkossa, 3–6 pelaajaa. Viimeinen, jolle jää kortteja, on koira.</div>
+      <div><h2 style="margin-bottom:8px">Nimesi</h2>
+        <input type="text" id="name" maxlength="16" placeholder="esim. Pekka" value="${esc(name)}"></div>
+      ${roomCode ? `<button id="joinUrl" class="bigbtn">Liity huoneeseen ${esc(roomCode)}</button><div class="or">tai</div>` : ''}
+      <button id="create" class="bigbtn ${roomCode ? 'ghost' : ''}">Luo uusi huone</button>
+      <div class="or">tai liity koodilla</div>
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="code" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:6px;text-align:center">
+        <button id="join" class="ghost">Liity</button></div>
+      <button id="rulesBtn" class="ghost small" style="align-self:center">📖 Säännöt</button>
+    </div></div>`;
+  const getName = () => {
+    const n = document.getElementById('name').value.trim();
+    if (!n) { toast('Kirjoita ensin nimesi.'); document.getElementById('name').focus(); return null; }
+    localStorage.setItem('koira:name', n); return n;
+  };
+  const join = async code => {
+    const n = getName(); if (!n) return;
+    roomCode = code.toUpperCase();
+    const j = await api('join', { name: n, room: roomCode, token: localStorage.getItem('koira:' + roomCode) });
+    if (j) enterRoom(j.room, j.token);
+  };
+  document.getElementById('create').onclick = async () => {
+    const n = getName(); if (!n) return;
+    const j = await api('create', { name: n });
+    if (j) enterRoom(j.room, j.token);
+  };
+  document.getElementById('join').onclick = () => {
+    const c = document.getElementById('code').value.trim();
+    if (c.length !== 4) return toast('Huonekoodissa on 4 kirjainta.');
+    join(c);
+  };
+  document.getElementById('code').onkeydown = e => { if (e.key === 'Enter') document.getElementById('join').click(); };
+  document.getElementById('name').onkeydown = e => { if (e.key === 'Enter') (document.getElementById('joinUrl') || document.getElementById('create')).click(); };
+  const ju = document.getElementById('joinUrl'); if (ju) ju.onclick = () => join(roomCode);
+  document.getElementById('rulesBtn').onclick = showRules;
+}
+
+// Logo, jonka kieltä klikkaamalla koira nuolaisee
+function logoHTML(cls) {
+  return `<div class="logowrap ${cls}"><img class="logoimg" src="/logo.png" alt="Koira"><img class="tongue" src="/tongue.png" alt="">
+    <button class="tonguehit" type="button" aria-label="Nuolaise" title="Mlem!"></button></div>`;
+}
+document.addEventListener('click', e => {
+  const hit = e.target.closest('.tonguehit'); if (!hit) return;
+  const w = hit.closest('.logowrap');
+  w.classList.remove('licking'); void w.offsetWidth; w.classList.add('licking');
+  clearTimeout(w._lt); w._lt = setTimeout(() => w.classList.remove('licking'), 950);
+  play('lick');
+});
+
+function showRules() {
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="panel" style="max-width:760px;max-height:90vh;overflow:auto">${rulesHTML(true)}
+    <div style="text-align:center;margin-top:8px"><button data-close>Sulje</button></div></div>`;
+  o.onclick = e => { if (e.target === o || e.target.hasAttribute('data-close')) o.remove(); };
+  document.body.appendChild(o);
+}
+
+function rulesHTML(open) {
+  return `<details class="panel" ${open ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;color:var(--gold)">Säännöt lyhyesti</summary>
+    <ul class="rules muted" style="margin-top:12px;line-height:1.5">
+      <li><b>Jako:</b> kaikille 3 korttia, loput pakaksi. Kättä täydennetään kolmeen jokaisen tikin jälkeen niin kauan kuin pakkaa riittää.</li>
+      <li><b>Vaihe 1 (keräys):</b> jokainen pelaa vuorollaan yhden kortin, maalla ei ole väliä. Isoin vie kaikki tikin kortit (ässä isoin). Kortin voi myös <i>riskeerata</i> suoraan pakasta.</li>
+      <li><b>Sota:</b> jos suurin kortti on tasan usealla, he pelaavat uudet kortit ja isoin vie kaiken.</li>
+      <li><b>Valtti:</b> pakan viimeinen kortti. Sen saaja pitää sen piilossa, ja maa paljastuu vaiheen 2 alussa.</li>
+      <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ovat uusi käsi. Valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
+      <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
+      <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja tikki jatkuu.</li>
+      <li>Tikki kaatuu, kun jokainen on ollut kerran vuorossa. Pöytään jääneet kortit poistuvat pelistä ja viimeksi lyönyt aloittaa seuraavan.</li>
+      <li>Korteista eroon päässeet saavat sijat järjestyksessä. <b>Viimeinen on koira.</b></li>
+      <li><b>Aikaraja:</b> jos vuoro ei valmistu ajassa (vetäjä valitsee aulassa), peli tekee siirron puolestasi.</li>
+    </ul></details>`;
+}
+
+// ---------------------------------------------------------------- pääpiirto
+function render() {
+  updateMusic(); updateChat(); playEvents();
+  if (!data) {
+    $app.className = 'wrap';
+    $app.innerHTML = `<div class="panel" style="margin-top:40px;text-align:center">Yhdistetään huoneeseen ${esc(roomCode)}…</div>`;
+    return;
+  }
+  const conn = errCount > 0 ? `<div class="banner">Yhteys katkesi – yritetään uudelleen…</div>` : '';
+  if (data.room.status === 'lobby' || !data.game) renderLobby(conn);
+  else renderGame(conn);
+}
+
+function scoresHTML() {
+  const s = Object.entries(data.room.scores);
+  if (!s.length) return '';
+  s.sort((a, b) => b[1].points - a[1].points || a[1].losses - b[1].losses);
+  return `<div class="panel"><h2>Illan tilanne</h2><table class="scores">
+    <tr><th>Pelaaja</th><th class="n">Pelit</th><th class="n">Voitot</th><th class="n">Koirana</th><th class="n">Pisteet</th></tr>
+    ${s.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="n">${v.games}</td><td class="n">${v.wins}</td><td class="n">${v.losses} 🐕</td><td class="n">${v.points}</td></tr>`).join('')}
+    </table><div class="muted" style="margin-top:8px">Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0.</div></div>`;
+}
+
+function renderLobby(conn) {
+  $app.className = 'wrap lobby-mode'; $app.style.removeProperty('--cw');
+  const R = data.room;
+  const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
+  const link = (local && R.lanBase ? R.lanBase + '/' : location.origin + location.pathname) + '?r=' + R.code;
+  const waText = `Tule pelaamaan Koiraa! 🐕🃏 Huone ${R.code}: ${link}`;
+  const hostName = (R.seats.find(s => s.host) || {}).name || '';
+  $app.innerHTML = `<div class="bglogo"></div>${conn}
+    <div class="panel lobbyhead">
+      <div><div class="muted">Huonekoodi</div><div class="code">${R.code}</div></div>
+      <div class="grow"><div class="muted">Kutsulinkki kavereille</div><div class="link">${esc(link)}</div></div>
+      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener">Lähetä WhatsAppilla</a>
+      <button id="copy">📋 Kopioi linkki</button>
+    </div>
+    <div class="lobbygrid">
+      <div class="panel">
+        <h2>Pelaajat (${R.seats.length}/6)</h2>
+        ${R.seats.map((s, i) => `<div class="seat"><span class="dot ${s.connected ? '' : 'off'}"></span>
+          <b>${esc(s.name)}</b> ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
+          <span class="grow"></span>
+          ${R.host && i !== R.you ? `<button class="small ghost" data-remove="${i}">Poista</button>` : ''}</div>`).join('')}
+        <div class="row" style="margin-top:12px">
+          ${R.host ? `<button class="ghost" id="addBot" ${R.seats.length >= 6 ? 'disabled' : ''}>+ Lisää botti</button>` : ''}
+          <span class="grow"></span>
+          <button class="ghost small" id="leave">Poistu huoneesta</button>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel startbox">
+          ${R.host ? `<button id="start" class="go" ${R.seats.length < 3 ? 'disabled' : ''}>Aloita peli</button>
+            ${R.seats.length < 3 ? '<div class="muted" style="margin-top:10px">Tarvitaan vähintään 3 pelaajaa. Kutsu kavereita tai lisää botteja.</div>' : ''}`
+          : `<div style="font-size:21px">Odotetaan, että <b>${esc(hostName)}</b> aloittaa pelin…</div>`}
+        </div>
+        <div class="panel">
+          <h2>Asetukset</h2>
+          <label class="row" style="cursor:${R.host ? 'pointer' : 'default'};flex-wrap:nowrap"><input type="checkbox" id="seq" style="width:22px;height:22px" ${R.sequences ? 'checked' : ''} ${R.host ? '' : 'disabled'}>
+            <span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>
+          <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Vuoron aikaraja</span>
+            <select id="turnLimit" ${R.host ? '' : 'disabled'}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
+          <div style="margin-top:12px"><button class="ghost small" id="rulesBtn">📖 Säännöt</button></div>
+        </div>
+        ${scoresHTML()}
+      </div>
+    </div>`;
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  on('copy', async () => {
+    try { await navigator.clipboard.writeText(link); toast('Linkki kopioitu!'); }
+    catch { prompt('Kopioi linkki:', link); }
+  });
+  on('addBot', () => api('addBot'));
+  on('start', () => api('start'));
+  on('rulesBtn', showRules);
+  on('leave', async () => {
+    if (!confirm('Poistutaanko huoneesta?')) return;
+    if (await api('leave')) { localStorage.removeItem('koira:' + roomCode); if (es) es.close(); data = null; tok = null; roomCode = ''; history.replaceState(null, '', location.pathname); renderHome(); }
+  });
+  const seq = document.getElementById('seq');
+  if (seq && R.host) seq.onchange = () => api('sequences', { on: seq.checked });
+  const tl = document.getElementById('turnLimit');
+  if (tl && R.host) tl.onchange = () => api('turnLimit', { sec: Number(tl.value) });
+  $app.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => api('remove', { seat: Number(b.dataset.remove) }));
+}
+
+// ---------------------------------------------------------------- peli
+function renderGame(conn) {
+  $app.className = 'wrap game-mode';
+  const R = data.room, g = data.game, me = R.you;
+  const P = g.players;
+  const myTurn = g.turn === me && g.phase !== 'over';
+  const handIds = new Set(g.hand.map(c => c.id));
+  selected = myTurn ? selected.filter(id => handIds.has(id)) : [];
+  if ((g.phase === 'p1' || (g.trick && g.trick.plays.length)) && selected.length > 1) selected = selected.slice(-1);
+
+  const phaseLabel = g.phase === 'p1' ? 'Vaihe 1 · keräys'
+    : g.phase === 'p2' ? `Vaihe 2 · valtti ${SUIT[g.trump.s]} ${SUITNAME[g.trump.s]}` : 'Peli päättyi';
+
+  // Vastustajat alkaen minusta seuraavasta
+  const order = []; for (let k = 1; k < g.n; k++) order.push((me + k) % g.n);
+  const oppHTML = order.map(i => {
+    const p = P[i], seat = R.seats[i] || {};
+    const badges = [];
+    if (g.turn === i) badges.push('<span class="badge gold">vuorossa</span>');
+    if (p.out && p.place) badges.push(`<span class="badge">sija ${p.place}</span>`);
+    if (g.loser === i) badges.push('<span class="badge red">KOIRA 🐕</span>');
+    if (g.trumpHolder === i && g.phase === 'p1') badges.push('<span class="badge" title="Sai pakan viimeisen kortin">valttikortti</span>');
+    if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
+    else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
+    const hostBtn = R.host && !seat.origBot && (!seat.connected || seat.bot) && g.phase !== 'over'
+      ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
+    return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}"><div class="oppmain">
+      <div class="name">${esc(p.name)}</div>
+      <div class="stats">🂠 ${p.hand} kädessä${g.phase === 'p1' ? ` · ${p.won} kerätty` : ''}</div>
+      <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}</div>
+      ${g.phase === 'p1' ? pileHTML(p.won) : ''}</div>`;
+  }).join('');
+
+  // Pöytä: sivupaneeli
+  let side = '';
+  if (g.phase === 'p1') {
+    side = `<div class="side">${g.deck ? cardHTML(null) : '<div class="card" style="opacity:.15"></div>'}<div>Pakka: ${g.deck}</div></div>
+      <div class="side">${g.trump ? cardHTML(g.trump, 'trumpcard') + '<div>Sinun valttikorttisi<br>(muilta piilossa)</div>'
+        : g.trumpSet ? cardHTML(null, 'trumpcard') + `<div>Valtti: ${esc(P[g.trumpHolder].name)}</div>` : '<div style="margin-top:10px">Valtti: pakan<br>viimeinen kortti</div>'}</div>`;
+  } else if (g.trump) {
+    const red = g.trump.s === 'H' || g.trump.s === 'D';
+    side = `<div class="side"><div class="bigsuit" style="color:${red ? 'var(--red)' : 'var(--black)'}">${SUIT[g.trump.s]}</div><div>Valtti</div></div>`;
+  }
+
+  // Pöytä: tikki
+  const playHTML = (pl, top) => `<div class="play ${top ? 'top' : ''}"><div class="cards">${pl.cards.map(c => cardHTML(c)).join('')}</div>
+    <div class="who">${esc(P[pl.p].name)}</div></div>`;
+  let trick = '';
+  const roundsHTML = rounds => rounds.map((r, k) => (k > 0 ? '<div class="warlabel">SOTA!</div>' : '') + r.map(x => playHTML(x)).join('')).join('');
+  const t = g.trick;
+  if (t && g.phase === 'p1' && (t.plays.length || t.rounds.length)) {
+    trick = `<div class="trickrow">${roundsHTML([...t.rounds, t.plays])}</div>`;
+  } else if (t && g.phase === 'p2' && t.plays.length) {
+    trick = `<div class="trickrow">${t.plays.map((x, k) => playHTML(x, k === t.plays.length - 1)).join('')}</div>
+      <div class="caption">Vuoroja ${t.actions}/${t.need}</div>`;
+  } else if (lastVisible(g)) {
+    const L = g.lastTrick;
+    if (L.kind === 'discard') {
+      // Kaatuneet kortit jäävät hetkeksi pöytään sellaisenaan
+      trick = `<div class="trickrow">${L.plays.map((x, k) => playHTML(x, k === L.plays.length - 1)).join('')}</div>`;
+    } else {
+      trick = `<div class="last"><div class="trickrow">${roundsHTML(L.rounds)}</div></div>
+        <div class="caption">${esc(P[L.who].name)} voitti tikin</div>`;
+    }
+  } else if (t && g.phase === 'p2' && t.actions > 0) {
+    trick = `<div class="caption">Pöytä tyhjeni – seuraava aloittaa</div>`;
+  } else {
+    trick = `<div class="caption">Pöytä on tyhjä</div>`;
+  }
+
+  // Tilarivi
+  let status = '';
+  const turnName = g.turn != null ? P[g.turn].name : '';
+  if (g.phase === 'over') status = '';
+  else if (P[me].out) status = `Pääsit pois – sija ${P[me].place}! Odotetaan muita… (vuorossa ${esc(turnName)})`;
+  else if (myTurn) {
+    if (g.phase === 'p1') {
+      status = t && t.rounds.length ? 'SOTA! Pelaa uusi kortti.' : (t && t.plays.length ? 'Sinun vuorosi – pelaa kortti.' : 'Sinun vuorosi – aloita tikki.');
+      if (g.hand.length === 0) status = 'Kätesi on tyhjä – riskeeraa pakasta.';
+    } else if (t && t.plays.length) {
+      const last = t.plays[t.plays.length - 1].cards;
+      status = `Lyö ${cname(last[last.length - 1])} yhdellä kortilla – tai nosta ${t.plays[0].cards.map(cname).join(' ')}.`;
+    } else status = 'Sinun vuorosi – aloita tikki' + (g.sequences ? ' (yksi kortti tai kakkosesta alkava suora).' : '.');
+  } else status = `Vuorossa: ${esc(turnName)}`;
+
+  // Toiminnot
+  let actions = '';
+  if (myTurn) {
+    const canPlay = selected.length > 0;
+    actions += `<button id="play" ${canPlay ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
+    if (g.phase === 'p1' && g.canRisk) actions += `<button id="risk" class="ghost">🎲 Riskeeraa pakasta</button>`;
+    if (g.phase === 'p2' && t && t.plays.length) actions += `<button id="take" class="danger">Nosta ${t.plays[0].cards.length > 1 ? 'suora' : 'kortti'}</button>`;
+  }
+
+  // Loppunäkymä
+  let over = '';
+  if (g.phase === 'over') {
+    over = `<div class="overlay"><div class="panel">
+      <h2 style="font-size:22px">Peli päättyi</h2>
+      ${g.placements.map((p, k) => `<div class="placement ${p === g.loser ? 'koira' : ''}"><span style="width:28px">${p === g.loser ? '🐕' : k + 1 + '.'}</span>
+        <span class="grow">${esc(P[p].name)}${p === me ? ' (sinä)' : ''}</span>${p === g.loser ? '<span>KOIRA</span>' : ''}</div>`).join('')}
+      <div class="row" style="margin-top:16px;justify-content:center">
+        ${R.host ? `<button id="again">Uusi peli</button><button id="lobby" class="ghost">Aulaan</button>`
+          : `<span class="muted">Odotetaan, että vetäjä aloittaa uuden pelin…</span>`}
+      </div>
+      <div style="margin-top:10px">${scoresHTML()}</div>
+    </div></div>`;
+  }
+
+  $app.innerHTML = `${conn}
+    <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phaseLabel}</span><span class="muted">Huone ${R.code}</span><span class="grow"></span>
+      <button class="ghost small" id="showRules">Säännöt</button></div>
+    <div class="opps">${oppHTML}</div>
+    <div class="table">${side}<div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
+    <div class="statusrow"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span><div class="actions">${actions}</div></div>
+    <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
+    <div class="mebar">${g.phase === 'p1' ? pileHTML(P[me].won, true) : ''}<b>${esc(P[me].name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${P[me].won} kerätty` : ''}</span>
+      ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>
+    ${over}`;
+  fitGame(g.hand);
+  paintTimer();
+
+  // Tapahtumat
+  document.getElementById('hand').onclick = e => {
+    const el = e.target.closest('.card'); if (!el || !myTurn) return;
+    const id = el.dataset.id;
+    const leading = g.phase === 'p2' && g.sequences && !(t && t.plays.length);
+    if (!leading) selected = selected[0] === id ? [] : [id];
+    else selected = selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id];
+    render();
+  };
+  document.getElementById('hand').ondblclick = e => {
+    const el = e.target.closest('.card'); if (!el || !myTurn) return;
+    selected = [el.dataset.id]; doPlay();
+  };
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  on('play', doPlay);
+  on('risk', () => move({ type: 'risk' }));
+  on('take', () => move({ type: 'take' }));
+  on('again', () => api('start'));
+  on('lobby', () => api('toLobby'));
+  on('showRules', showRules);
+  $app.querySelectorAll('[data-botify]').forEach(b => b.onclick = () => api('botify', { seat: Number(b.dataset.botify) }));
+}
+
+// Vuoron ajastin
+let turnDeadline = null, lastTickSec = null;
+function paintTimer() {
+  const el = document.getElementById('turnTimer');
+  if (!el) return;
+  const g = data && data.game;
+  if (!turnDeadline || !g || g.phase === 'over') { el.classList.add('hidden'); return; }
+  const left = Math.max(0, Math.ceil((turnDeadline - Date.now()) / 1000));
+  const mine = g.turn === data.room.you;
+  el.classList.remove('hidden');
+  el.classList.toggle('urgent', left <= 5);
+  el.textContent = `⏱ ${left} s`;
+  if (mine && left <= 5 && left > 0 && left !== lastTickSec) { lastTickSec = left; play('tick'); }
+}
+setInterval(paintTimer, 250);
+
+// Edellinen tikki näkyy pöydällä 3 sekuntia
+let lastNo = null, lastAt = 0;
+const LAST_MS = 3000;
+function lastVisible(g) {
+  const L = g.lastTrick;
+  if (!L) return false;
+  if (L.no !== lastNo) { lastNo = L.no; lastAt = Date.now(); setTimeout(() => { if (data) render(); }, LAST_MS + 50); }
+  return Date.now() - lastAt < LAST_MS;
+}
+
+// Kerättyjen korttien pino: korkeus kertoo määrän
+function pileHTML(n, inline) {
+  const layers = n ? Math.min(28, Math.ceil(n / 2)) : 0;
+  let h = '';
+  for (let k = 0; k < layers; k++) h += `<i style="bottom:${k * 2}px"></i>`;
+  return `<div class="pile ${inline ? 'inline' : ''}" title="${n} kerättyä korttia" style="height:${44 + layers * 2}px">${h || '<span class="empty"></span>'}<b>${n}</b></div>`;
+}
+
+// Kaatuneiden korttien sekava kasa pöydän nurkassa
+function discardHTML(g) {
+  let n = g.discard || 0;
+  if (g.lastTrick && g.lastTrick.kind === 'discard' && Date.now() - lastAt < LAST_MS) {
+    n -= g.lastTrick.plays.reduce((s, x) => s + x.cards.length, 0);
+  }
+  if (n <= 0) return '';
+  const shown = Math.min(n, 26);
+  let h = '';
+  for (let k = 0; k < shown; k++) {
+    const r1 = Math.sin(k * 12.9898 + 4.1) * 43758.5453, r2 = Math.sin(k * 78.233 + 1.7) * 12345.678, r3 = Math.sin(k * 39.425 + 9.3) * 9876.54;
+    const fr = x => x - Math.floor(x);
+    h += `<i style="left:${Math.round(fr(r1) * 70)}px;top:${Math.round(fr(r2) * 46)}px;transform:rotate(${Math.round(fr(r3) * 140 - 70)}deg)"></i>`;
+  }
+  return `<div class="discard" title="${n} kaatunutta korttia">${h}</div>`;
+}
+
+// Pienennä kortteja, kunnes koko näkymä mahtuu ikkunaan ilman vieritystä
+function fitGame(hand) {
+  const wrap = $app, table = wrap.querySelector('.table');
+  const W = wrap.clientWidth;
+  let cw = innerWidth <= 600 ? Math.min(84, W * 0.15) : Math.min(150, Math.max(50, W * 0.085));
+  for (let i = 0; i < 16; i++) {
+    wrap.style.setProperty('--cw', Math.round(cw) + 'px');
+    layoutHand(hand);
+    const over = wrap.scrollHeight > wrap.clientHeight + 1 || (table && table.scrollHeight > table.clientHeight + 1);
+    if (!over || cw <= 40) break;
+    cw *= 0.92;
+  }
+}
+
+// Käsi riveihin: kortit limittyvät, jotta kaikki mahtuvat näkyviin
+function layoutHand(cards) {
+  const el = document.getElementById('hand'); if (!el) return;
+  if (!cards.length) { el.innerHTML = ''; return; }
+  const html = c => cardHTML(c, selected.includes(c.id) ? 'sel' : '');
+  el.innerHTML = `<div class="handrow">${html(cards[0])}</div>`;
+  const cw = el.querySelector('.card').offsetWidth, W = el.clientWidth - 4;
+  const gap = Math.round(cw * 0.08), n = cards.length;
+  let perRow = n;
+  if (n * cw + (n - 1) * gap > W) {
+    const maxPerRow = Math.max(1, Math.floor((W - cw) / (cw * 0.42)) + 1);
+    const rows = Math.ceil(n / maxPerRow);
+    perRow = Math.ceil(n / rows);
+  }
+  const step = perRow > 1 ? Math.min(cw + gap, (W - cw) / (perRow - 1)) : 0;
+  el.style.setProperty('--step', (step - cw) + 'px');
+  let out = '';
+  for (let i = 0; i < n; i += perRow) out += `<div class="handrow">${cards.slice(i, i + perRow).map(html).join('')}</div>`;
+  el.innerHTML = out;
+}
+let resizeT = null;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (data) render(); }, 120); });
+
+async function doPlay() {
+  if (!selected.length) return;
+  await move({ type: 'play', cards: selected.slice() });
+}
+async function move(m) {
+  const r = await api('move', { move: m });
+  if (r) selected = [];
+}
+
+// ---------------------------------------------------------------- musiikki
+const settings = {
+  music: localStorage.getItem('koira:music') !== '0',
+  sfx: localStorage.getItem('koira:sfx') !== '0',
+};
+const MUSIC_VOL = 0.45;
+const music = new Audio('/koira.mp3');
+music.loop = true; music.preload = 'auto'; music.volume = 0;
+let musicWanted = false, fadeTimer = null, audioUnlocked = false;
+
+function fadeMusic(target, ms, then) {
+  clearInterval(fadeTimer);
+  const start = music.volume, t0 = performance.now();
+  fadeTimer = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    music.volume = Math.max(0, Math.min(1, start + (target - start) * k));
+    if (k >= 1) { clearInterval(fadeTimer); if (then) then(); }
+  }, 40);
+}
+function inMenu() { return !data || !data.game; }
+function updateMusic() {
+  const want = settings.music && inMenu();
+  if (want === musicWanted && (!want || !music.paused)) return;
+  musicWanted = want;
+  if (want) {
+    music.play().then(() => fadeMusic(MUSIC_VOL, 1500)).catch(() => { musicWanted = false; /* odottaa klikkausta */ });
+  } else if (!music.paused) {
+    fadeMusic(0, 2500, () => { if (!musicWanted) music.pause(); });
+  }
+}
+// Selaimet sallivat äänen vasta käyttäjän klikattua
+function unlockAudio() {
+  if (!audioUnlocked) { audioUnlocked = true; getCtx(); }
+  updateMusic();
+}
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+
+function paintControls() {
+  const mb = document.getElementById('musicBtn'), sb = document.getElementById('sfxBtn');
+  mb.classList.toggle('off', !settings.music); mb.textContent = settings.music ? '🎵' : '🎵';
+  sb.classList.toggle('off', !settings.sfx); sb.textContent = settings.sfx ? '🔊' : '🔇';
+  mb.title = settings.music ? 'Musiikki päällä (päävalikossa)' : 'Musiikki pois';
+  sb.title = settings.sfx ? 'Ääniefektit päällä' : 'Ääniefektit pois';
+}
+document.getElementById('musicBtn').onclick = () => {
+  settings.music = !settings.music; localStorage.setItem('koira:music', settings.music ? '1' : '0');
+  paintControls(); musicWanted = !settings.music; updateMusic();
+};
+document.getElementById('sfxBtn').onclick = () => {
+  settings.sfx = !settings.sfx; localStorage.setItem('koira:sfx', settings.sfx ? '1' : '0');
+  paintControls(); if (settings.sfx) sfx.pop();
+};
+paintControls();
+
+// ---------------------------------------------------------------- ääniefektit (syntetisoitu, ei tiedostoja)
+let actx = null;
+function getCtx() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(freq, dur, { type = 'sine', vol = 0.25, delay = 0, slide = 0, attack = 0.005 } = {}) {
+  const c = getCtx(); if (!c) return;
+  const t = c.currentTime + delay;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, { vol = 0.3, delay = 0, freq = 2500, q = 0.8, type = 'bandpass' } = {}) {
+  const c = getCtx(); if (!c) return;
+  const t = c.currentTime + delay;
+  const len = Math.ceil(c.sampleRate * dur);
+  const buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const src = c.createBufferSource(); src.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = c.createGain(); g.gain.value = vol;
+  src.connect(f).connect(g).connect(c.destination); src.start(t);
+}
+const sfx = {
+  card: () => { noise(0.09, { vol: 0.35, freq: 3200 }); tone(180, 0.06, { type: 'triangle', vol: 0.12, delay: 0.02 }); },
+  turn: () => { tone(880, 0.18, { vol: 0.18 }); tone(1320, 0.25, { vol: 0.14, delay: 0.1 }); },
+  win: () => { [523, 659, 784].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.18, delay: i * 0.07 })); },
+  take: () => { noise(0.35, { vol: 0.3, freq: 900, type: 'lowpass' }); tone(330, 0.35, { type: 'sawtooth', vol: 0.08, slide: 0.5 }); },
+  discard: () => { noise(0.25, { vol: 0.25, freq: 1800 }); },
+  war: () => { [0, 0.16, 0.32].forEach(d => { tone(90, 0.25, { type: 'square', vol: 0.18, delay: d, slide: 0.6 }); noise(0.12, { vol: 0.25, freq: 400, delay: d }); }); },
+  out: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.18, delay: i * 0.1 })); },
+  start: () => { [392, 523, 659].forEach((f, i) => tone(f, 0.25, { type: 'triangle', vol: 0.2, delay: i * 0.12 })); },
+  phase2: () => { tone(440, 0.4, { type: 'sawtooth', vol: 0.1 }); tone(660, 0.5, { type: 'sawtooth', vol: 0.1, delay: 0.15 }); },
+  bark: (delay = 0) => { // "hau!"
+    tone(520, 0.16, { type: 'sawtooth', vol: 0.22, slide: 0.45, delay, attack: 0.01 });
+    tone(260, 0.16, { type: 'square', vol: 0.12, slide: 0.5, delay, attack: 0.01 });
+    noise(0.1, { vol: 0.25, freq: 700, delay });
+  },
+  koira: () => { sfx.bark(0); sfx.bark(0.28); [392, 349, 311, 262].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.14, delay: 0.7 + i * 0.22 })); },
+  chat: () => { tone(1200, 0.07, { vol: 0.12 }); tone(1600, 0.09, { vol: 0.1, delay: 0.06 }); },
+  pop: () => tone(700, 0.08, { vol: 0.15, slide: 1.6 }),
+  tick: () => tone(1000, 0.05, { type: 'square', vol: 0.08 }),
+  lick: () => { // limainen "slurps" + "mlem"
+    const c = getCtx(); if (!c) return;
+    const t = c.currentTime, dur = 0.5, len = Math.ceil(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2800, t + 0.2); f.frequency.exponentialRampToValueAtTime(800, t + 0.45);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(c.destination); src.start(t); src.stop(t + dur);
+    tone(260, 0.18, { type: 'sine', vol: 0.18, slide: 2.4, delay: 0.32 });
+    tone(620, 0.12, { type: 'triangle', vol: 0.1, slide: 0.6, delay: 0.42 });
+  },
+  error: () => { tone(160, 0.18, { type: 'square', vol: 0.12 }); tone(120, 0.22, { type: 'square', vol: 0.12, delay: 0.12 }); },
+};
+function play(name) { if (settings.sfx && audioUnlocked) try { sfx[name](); } catch {} }
+
+// Uudet tapahtumat pelilokista -> äänet
+let lastSeq = null, lastTurnMine = false, lastStatus = null;
+function playEvents() {
+  const g = data && data.game;
+  const status = data ? data.room.status : null;
+  if (status === 'game' && lastStatus === 'lobby') play('start');
+  lastStatus = status;
+  if (!g) { lastSeq = null; return; }
+  if (lastSeq == null || g.logSeq < lastSeq) { lastSeq = g.logSeq; lastTurnMine = g.turn === data.room.you; return; }
+  const n = Math.min(g.logSeq - lastSeq, g.log.length);
+  const fresh = n > 0 ? g.log.slice(-n) : [];
+  lastSeq = g.logSeq;
+  const has = re => fresh.some(m => re.test(m));
+  if (has(/KOIRA/)) play('koira');
+  else if (has(/pääsi (korteista|heti)/)) play('out');
+  else if (has(/Vaihe 2 alkaa/)) play('phase2');
+  else if (has(/Sota!/)) play('war');
+  else if (has(/ei lyönyt ja nosti/)) play('take');
+  else if (has(/voitti tikin/)) play('win');
+  else if (has(/Kaato!/)) play('discard');
+  else if (has(/pelasi|riskeerasi|aloitti|löi/)) play('card');
+  const mine = g.turn === data.room.you && g.phase !== 'over';
+  if (mine && !lastTurnMine) setTimeout(() => play('turn'), 250);
+  lastTurnMine = mine;
+}
+
+// ---------------------------------------------------------------- chatti
+const chatRoot = document.getElementById('chatRoot'), chatPanel = document.getElementById('chatPanel');
+const chatMsgs = document.getElementById('chatMsgs'), chatInput = document.getElementById('chatInput');
+let chatRenderedId = 0;
+let chatSeen = Number(localStorage.getItem('koira:chatSeen:' + roomCode) || 0), chatShownSeq = -1, chatOpen = false;
+['👍', '😂', '😮', '🐕', 'Hau!', 'GG'].forEach(q => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = q;
+  b.onclick = () => sendChat(q); document.getElementById('chatQuick').appendChild(b);
+});
+function setChatOpen(open) {
+  chatOpen = open; chatPanel.classList.toggle('hidden', !open);
+  if (open) { markChatSeen(); chatMsgs.scrollTop = chatMsgs.scrollHeight; if (matchMedia('(pointer:fine)').matches) chatInput.focus(); }
+  updateChat();
+}
+function markChatSeen() {
+  if (!data) return;
+  chatSeen = data.room.chatSeq; localStorage.setItem('koira:chatSeen:' + roomCode, chatSeen);
+}
+document.getElementById('chatBtn').onclick = () => setChatOpen(!chatOpen);
+document.getElementById('chatClose').onclick = () => setChatOpen(false);
+document.getElementById('chatForm').onsubmit = e => { e.preventDefault(); sendChat(chatInput.value); };
+async function sendChat(text) {
+  text = String(text).trim(); if (!text) return;
+  const r = await api('chat', { text });
+  if (r) { chatInput.value = ''; }
+}
+const dockMQ = matchMedia('(min-width: 1000px)');
+dockMQ.addEventListener('change', () => updateChat());
+let chatTab = 'chat', logShown = -1;
+function setTab(t) {
+  chatTab = t;
+  document.getElementById('tabChat').classList.toggle('on', t === 'chat');
+  document.getElementById('tabLog').classList.toggle('on', t === 'log');
+  chatMsgs.classList.toggle('hidden', t !== 'chat');
+  document.getElementById('logMsgs').classList.toggle('hidden', t !== 'log');
+  document.getElementById('chatQuick').classList.toggle('hidden', t !== 'chat');
+  document.getElementById('chatForm').classList.toggle('hidden', t !== 'chat');
+  if (t === 'chat') { markChatSeen(); chatMsgs.scrollTop = chatMsgs.scrollHeight; }
+  updateChat();
+}
+document.getElementById('tabChat').onclick = () => setTab('chat');
+document.getElementById('tabLog').onclick = () => setTab('log');
+function updateChat() {
+  document.body.classList.toggle('inroom', !!data);
+  if (!data) { chatRoot.classList.add('hidden'); return; }
+  chatRoot.classList.remove('hidden');
+  const R = data.room;
+  const docked = dockMQ.matches;
+  // tapahtumaloki
+  const g = data.game, logEl = document.getElementById('logMsgs');
+  const seq = g ? g.logSeq : -2;
+  if (seq !== logShown) {
+    logShown = seq;
+    logEl.innerHTML = g ? g.log.slice().reverse().map(m => `<div>${esc(m)}</div>`).join('') : '<div style="margin-top:10px">Peli ei ole käynnissä.</div>';
+    logEl.scrollTop = 0;
+  }
+  if (R.chatSeq !== chatShownSeq) {
+    const atBottom = chatMsgs.scrollHeight - chatMsgs.scrollTop - chatMsgs.clientHeight < 40;
+    const myName = (R.seats[R.you] || {}).name;
+    const initial = chatShownSeq < 0;
+    if (initial) { chatMsgs.innerHTML = ''; chatRenderedId = 0; }
+    const fresh = R.chat.filter(m => m.id > chatRenderedId);
+    if (fresh.length) {
+      const ph = chatMsgs.querySelector('.placeholder'); if (ph) ph.remove();
+      for (const m of fresh) {
+        const div = document.createElement('div');
+        div.className = 'm' + (m.name === myName ? ' mine' : '');
+        const t = new Date(m.t).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
+        div.innerHTML = `<b>${esc(m.name)}:</b> ${esc(m.text)}<span class="t">${t}</span>`;
+        chatMsgs.appendChild(div);
+        chatRenderedId = Math.max(chatRenderedId, m.id || 0);
+      }
+      if (!initial) {
+        const last = fresh[fresh.length - 1];
+        if (last.name !== myName) play('chat');
+      }
+    }
+    if (!chatMsgs.children.length) chatMsgs.innerHTML = '<div class="muted placeholder" style="margin-top:10px">Ei vielä viestejä. Sano hei! 👋</div>';
+    if (atBottom || initial || fresh.some(m => m.name === myName)) chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    chatShownSeq = R.chatSeq;
+  }
+  if ((chatOpen || docked) && chatTab === 'chat') markChatSeen();
+  const unread = Math.max(0, R.chatSeq - chatSeen);
+  const btn = document.getElementById('chatBtn');
+  btn.innerHTML = '💬' + (unread ? `<span class="unread">${unread > 99 ? '99+' : unread}</span>` : '');
+}
+
+// ---------------------------------------------------------------- käynnistys
+if (roomCode && tok) { render(); connect(); } else renderHome();
+</script>
+</body>
+</html>
