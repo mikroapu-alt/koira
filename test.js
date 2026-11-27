@@ -1,0 +1,109 @@
+'use strict';
+// Aja: node test.js
+const assert = require('assert');
+const G = require('./game');
+
+function rng(seed) { // toistettava satunnaisluku
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+const C = id => ({ id, s: id[0], r: Number(id.slice(1)) });
+
+// --- lyöntisäännöt
+assert(G.beatsCard(C('H9'), C('H5'), 'S'), 'isompi samaa maata lyö');
+assert(!G.beatsCard(C('H4'), C('H5'), 'S'), 'pienempi ei lyö');
+assert(!G.beatsCard(C('D14'), C('H5'), 'S'), 'eri maa ei lyö');
+assert(G.beatsCard(C('S2'), C('H14'), 'S'), 'valtti lyö aina');
+assert(!G.beatsCard(C('S2'), C('S3'), 'S'), 'pienempi valtti ei lyö valttia');
+assert(G.beatsCard(C('S4'), C('S3'), 'S'), 'isompi valtti lyö valtin');
+assert(!G.beatsCard(C('H14'), C('S2'), 'S'), 'ei-valtti ei lyö valttia');
+assert(G.isValidRun([C('H2'), C('H3'), C('H4')]), 'suora kakkosesta');
+assert(!G.isValidRun([C('H3'), C('H4'), C('H5')]), 'suora ei ala kakkosesta');
+assert(!G.isValidRun([C('H2'), C('H4')]), 'aukko suorassa');
+assert(!G.isValidRun([C('H2'), C('D3')]), 'eri maat');
+assert(!G.isValidSet([C('H2'), C('H3')], false), 'suorat pois päältä');
+
+// --- kokonaiset pelit boteilla
+function countCards(st) {
+  let n = st.deck.length + (st.trump && st.phase === 'p1' ? 1 : 0) + st.discard;
+  for (const p of st.players) n += p.hand.length + p.won.length;
+  if (st.trick) {
+    if (st.phase === 'p1') n += st.trick.pot.length;
+    else n += st.trick.plays.reduce((s, x) => s + x.cards.length, 0);
+  }
+  return n;
+}
+
+let games = 0, wars = 0, takes = 0, runs = 0;
+for (let n = 3; n <= 6; n++) {
+  for (let seed = 1; seed <= 500; seed++) {
+    const r = rng(seed * 7 + n);
+    const st = G.newGame(Array.from({ length: n }, (_, i) => 'P' + i), { rnd: r, dealer: seed, sequences: seed % 2 === 0 });
+    let steps = 0;
+    while (st.phase !== 'over') {
+      assert.strictEqual(countCards(st), 52, `kortteja hukassa (n=${n} seed=${seed})`);
+      const p = st.turn;
+      assert(p != null && !st.players[p].out, 'vuoro ulkona olevalla');
+      // Joskus riskeerataan satunnaisesti testin vuoksi
+      let a = G.botAction(st, p);
+      if (st.phase === 'p1' && st.deck.length >= 2 && r() < 0.1) a = { type: 'risk' };
+      if (st.phase === 'p2' && a.type === 'play' && a.cards.length > 1) runs++;
+      if (st.phase === 'p2' && a.type === 'play' && st.trick.plays.length) assert.strictEqual(a.cards.length, 1);
+      if (a.type === 'take') takes++;
+      G.apply(st, p, a);
+      if (st.trick && st.trick.rounds && st.trick.rounds.length) wars++;
+      if (++steps > 20000) throw new Error(`jumissa n=${n} seed=${seed}`);
+    }
+    assert.strictEqual(st.placements.length, n, 'kaikilla sijoitus');
+    assert.strictEqual(new Set(st.placements).size, n);
+    assert.strictEqual(st.placements[n - 1], st.loser);
+    games++;
+  }
+}
+
+// --- suoran lyönti yhdellä kortilla ja nosto
+function p2State(hands, trump) {
+  const t = G.newGame(hands.map((_, i) => 'P' + i), { rnd: rng(9) });
+  t.phase = 'p2'; t.trump = C(trump); t.trumpHolder = 0; t.deck = [];
+  hands.forEach((h, i) => { t.players[i].hand = h.map(C); t.players[i].won = []; });
+  t.trick = { need: hands.length, plays: [], actions: 0 }; t.turn = 0;
+  return t;
+}
+{
+  // Suora kakkosesta: nostaja nostaa koko suoran, lyönti jää pöytään ja kaatuu
+  const t = p2State([['H2', 'H3', 'H4', 'D9'], ['H5', 'H6', 'C2'], ['D2', 'C3']], 'S5');
+  assert.throws(() => G.apply(t, 0, { type: 'play', cards: ['H3', 'H4'] }), /kakkosesta/);
+  G.apply(t, 0, { type: 'play', cards: ['H2', 'H3', 'H4'] });
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H5', 'H6'] }), /yhdellä/);
+  G.apply(t, 1, { type: 'play', cards: ['H5'] });
+  G.apply(t, 2, { type: 'take' });
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4'], 'nosti suoran');
+  assert.strictEqual(t.trick.plays.length, 0, 'uusi tikki alkoi');
+  assert.strictEqual(t.discard, 1, 'H5 kaatui');
+  assert.strictEqual(t.turn, 1, 'viimeksi lyönyt aloittaa');
+}
+{
+  // Yksittäinen kortti: nostetaan vain ensimmäinen kortti, tikki jatkuu
+  const t = p2State([['D9', 'C5'], ['D10', 'C7'], ['H2', 'C9'], ['H3', 'C10']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['D9'] });
+  G.apply(t, 1, { type: 'play', cards: ['D10'] });
+  G.apply(t, 2, { type: 'take' });
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C9', 'D9', 'H2'], 'nosti vain ensimmäisen');
+  assert.strictEqual(t.trick.plays.length, 1, 'D10 jäi pöytään');
+  assert.strictEqual(t.turn, 3);
+  G.apply(t, 3, { type: 'take' });
+  assert.deepStrictEqual(t.players[3].hand.map(c => c.id).sort(), ['C10', 'D10', 'H3']);
+  assert.strictEqual(t.trick.plays.length, 0, 'tikki päättyi, pöytä tyhjä');
+  assert.strictEqual(t.turn, 0, 'seuraava aloittaa');
+}
+
+// --- virheelliset siirrot
+const st = G.newGame(['A', 'B', 'C'], { rnd: rng(3) });
+assert.throws(() => G.apply(st, (st.turn + 1) % 3, { type: 'play', card: 'X1' }), /vuorosi/);
+assert.throws(() => G.apply(st, st.turn, { type: 'play', card: 'X1' }), /korttia/);
+// Piilotettu tieto: muiden kädet eivät näy
+const v = G.view(st, 0);
+assert.strictEqual(v.hand.length, 3);
+assert(!JSON.stringify(v).includes(JSON.stringify(st.players[1].hand)));
+
+console.log(`OK: ${games} peliä, sotia ${wars}, nostoja ${takes}, suoria ${runs}`);

@@ -1,0 +1,356 @@
+'use strict';
+// Koira – verkkopalvelin. Ei ulkoisia riippuvuuksia: node server.js
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const os = require('os');
+const G = require('./game');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC = path.join(__dirname, 'public');
+const INDEX = path.join(PUBLIC, 'index.html');
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon', '.css': 'text/css', '.js': 'text/javascript',
+};
+const BOT_DELAY = Number(process.env.BOT_DELAY) || 900;
+const ROOM_TTL = 12 * 3600 * 1000;
+
+const rooms = new Map(); // koodi -> huone
+
+function code() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let c;
+  do { c = Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+const token = () => crypto.randomBytes(16).toString('hex');
+const BOT_NAMES = ['Minni', 'Nita', 'Lucky', 'Tara', 'Duffe'];
+
+function cleanName(s) {
+  return String(s || '').replace(/[<>]/g, '').trim().slice(0, 16);
+}
+
+function createRoom() {
+  const r = {
+    code: code(), seats: [], game: null, sequences: true, dealer: -1, chat: [], chatSeq: 0, turnLimit: 30, turnTimer: null, turnKey: null, deadline: null,
+    scores: {}, clients: new Set(), botTimer: null, touched: Date.now(),
+  };
+  rooms.set(r.code, r);
+  return r;
+}
+
+function seatOf(r, tok) { return r.seats.findIndex(s => s.token === tok); }
+function isHost(r, i) { return i >= 0 && r.seats.findIndex(s => !s.bot) === i; }
+
+// Koneen lähiverkko-osoite, jotta localhostilla avattu kutsulinkki toimii myös kavereilla
+function lanBase() {
+  const ips = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) ips.push(a.address);
+  }
+  const pref = ips.find(ip => ip.startsWith('192.168.')) || ips.find(ip => ip.startsWith('10.')) || ips.find(ip => /^172\.(1[6-9]|2\d|3[01])\./.test(ip)) || ips[0];
+  return pref ? `http://${pref}:${PORT}` : null;
+}
+
+function roomView(r, me) {
+  const connected = new Set([...r.clients].map(c => seatOf(r, c.token)));
+  return {
+    room: {
+      code: r.code,
+      you: me,
+      host: isHost(r, me),
+      sequences: r.sequences,
+      status: r.game ? 'game' : 'lobby',
+      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, connected: s.bot || connected.has(i), host: isHost(r, i) })),
+      scores: r.scores,
+      turnLimit: r.turnLimit,
+      lanBase: lanBase(),
+      turnDeadlineIn: r.deadline ? Math.max(0, r.deadline - Date.now()) : null,
+      chat: r.chat.slice(-60),
+      chatSeq: r.chatSeq,
+    },
+    game: r.game ? G.view(r.game, me) : null,
+  };
+}
+
+function broadcast(r) {
+  r.touched = Date.now();
+  scheduleTurnTimer(r);
+  for (const c of r.clients) {
+    const seat = seatOf(r, c.token);
+    if (seat < 0) { c.res.end(); r.clients.delete(c); continue; }
+    send(c.res, roomView(r, seat));
+  }
+  scheduleBot(r);
+}
+function send(res, obj) { res.write(`data: ${JSON.stringify(obj)}\n\n`); }
+
+function recordScores(r) {
+  const g = r.game;
+  g.placements.forEach((p, idx) => {
+    const name = g.players[p].name;
+    const s = r.scores[name] || (r.scores[name] = { games: 0, wins: 0, losses: 0, points: 0 });
+    s.games++;
+    s.points += g.n - 1 - idx; // 1. sija = n-1 pistettä, koira = 0
+    if (idx === 0) s.wins++;
+    if (p === g.loser) s.losses++;
+  });
+}
+
+function startGame(r) {
+  r.dealer = (r.dealer + 1) % r.seats.length;
+  r.game = G.newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer });
+  r.scored = false;
+}
+
+function afterMove(r) {
+  if (r.game && r.game.phase === 'over' && !r.scored) { r.scored = true; recordScores(r); }
+}
+
+// Vuoron aikaraja (vain ihmispelaajille)
+function scheduleTurnTimer(r) {
+  const g = r.game;
+  const t = g && g.phase !== 'over' ? g.turn : null;
+  const human = t != null && r.seats[t] && !r.seats[t].bot;
+  const key = human && r.turnLimit ? `${g.seq}:${t}` : null;
+  if (key === r.turnKey) return;
+  clearTimeout(r.turnTimer); r.turnTimer = null; r.deadline = null; r.turnKey = key;
+  if (!key) return;
+  // Kaadon jälkeen kortit näkyvät pöydällä 3 s – annetaan se aika lisäksi
+  const extra = g.phase === 'p2' && g.trick && g.trick.actions === 0 && g.lastTrick && g.lastTrick.kind === 'discard' ? 3000 : 0;
+  const ms = r.turnLimit * 1000 + extra;
+  r.deadline = Date.now() + ms;
+  r.turnTimer = setTimeout(() => {
+    r.turnTimer = null;
+    if (r.turnKey !== key || !r.game || r.game.phase === 'over' || r.game.turn !== t) return;
+    try { G.autoMove(r.game, t); } catch (e) { console.error('aikaraja:', e); return; }
+    afterMove(r);
+    broadcast(r);
+  }, ms);
+}
+
+function scheduleBot(r) {
+  if (r.botTimer || !r.game || r.game.phase === 'over') return;
+  const t = r.game.turn;
+  if (t == null || !r.seats[t] || !r.seats[t].bot) return;
+  // Kaadon jälkeen botti odottaa, että kortit ehtivät näkyä pöydällä
+  const g0 = r.game;
+  const afterDiscard = g0.phase === 'p2' && g0.trick && g0.trick.actions === 0 && g0.lastTrick && g0.lastTrick.kind === 'discard';
+  r.botTimer = setTimeout(() => {
+    r.botTimer = null;
+    const g = r.game;
+    if (!g || g.phase === 'over' || g.turn !== t || !r.seats[t].bot) return;
+    try { G.apply(g, t, G.botAction(g, t)); } catch (e) { console.error('botti:', e); return; }
+    afterMove(r);
+    broadcast(r);
+  }, afterDiscard ? Math.max(BOT_DELAY, 3000) : BOT_DELAY);
+}
+
+// ---------------------------------------------------------------- toiminnot
+function handle(body) {
+  const { op } = body;
+  if (op === 'create') {
+    const name = cleanName(body.name);
+    if (!name) throw new G.GameError('Anna nimi.');
+    const r = createRoom();
+    const tok = token();
+    r.seats.push({ name, token: tok, bot: false });
+    return { room: r.code, token: tok };
+  }
+  const r = rooms.get(String(body.room || '').toUpperCase());
+  if (!r) throw new G.GameError('Huonetta ei löytynyt.');
+
+  if (op === 'join') {
+    const name = cleanName(body.name);
+    if (!name) throw new G.GameError('Anna nimi.');
+    // Sama nimi samalla laitteella -> palaa omalle paikalle
+    const existing = seatOf(r, body.token);
+    if (existing >= 0) return { room: r.code, token: body.token };
+    if (r.game) throw new G.GameError('Peli on jo käynnissä. Odota, että se päättyy.');
+    if (r.seats.length >= 6) throw new G.GameError('Huone on täynnä (6 pelaajaa).');
+    if (r.seats.some(s => s.name.toLowerCase() === name.toLowerCase())) throw new G.GameError('Nimi on jo käytössä tässä huoneessa.');
+    const tok = token();
+    r.seats.push({ name, token: tok, bot: false });
+    broadcast(r);
+    return { room: r.code, token: tok };
+  }
+
+  const me = seatOf(r, body.token);
+  if (me < 0) throw new G.GameError('Et ole tässä huoneessa.');
+  const host = isHost(r, me);
+  const needHost = () => { if (!host) throw new G.GameError('Vain huoneen luoja voi tehdä tämän.'); };
+  const needLobby = () => { if (r.game && r.game.phase !== 'over') throw new G.GameError('Peli on käynnissä.'); };
+
+  switch (op) {
+    case 'addBot': {
+      needHost(); needLobby();
+      if (r.seats.length >= 6) throw new G.GameError('Huone on täynnä.');
+      const used = new Set(r.seats.map(s => s.name));
+      const name = (BOT_NAMES.find(n => !used.has(n + ' 🤖')) || 'Botti' + r.seats.length) + ' 🤖';
+      r.seats.push({ name, token: token(), bot: true, origBot: true });
+      r.game = null;
+      break;
+    }
+    case 'remove': {
+      needHost(); needLobby();
+      const i = Number(body.seat);
+      if (!(i >= 0 && i < r.seats.length) || i === me) throw new G.GameError('Virheellinen paikka.');
+      r.seats.splice(i, 1);
+      r.game = null;
+      break;
+    }
+    case 'leave': {
+      needLobby();
+      r.seats.splice(me, 1);
+      r.game = null;
+      if (!r.seats.some(s => !s.bot)) rooms.delete(r.code);
+      break;
+    }
+    case 'sequences':
+      needHost(); needLobby();
+      r.sequences = !!body.on;
+      break;
+    case 'turnLimit': {
+      needHost(); needLobby();
+      const v = Number(body.sec);
+      if (![0, 15, 30, 45, 60, 90].includes(v)) throw new G.GameError('Virheellinen aikaraja.');
+      r.turnLimit = v;
+      break;
+    }
+    case 'start':
+      needHost(); needLobby();
+      if (r.seats.length < 3) throw new G.GameError('Tarvitaan vähintään 3 pelaajaa (lisää botteja tarvittaessa).');
+      startGame(r);
+      break;
+    case 'toLobby':
+      needHost(); needLobby();
+      r.game = null;
+      break;
+    case 'botify': { // korvaa poissa oleva pelaaja botilla tai palauta ihmiseksi
+      needHost();
+      const i = Number(body.seat);
+      const s = r.seats[i];
+      if (!s || i === me || s.origBot) throw new G.GameError('Virheellinen paikka.');
+      s.bot = !s.bot;
+      break;
+    }
+    case 'chat': {
+      const text = String(body.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
+      if (!text) throw new G.GameError('Tyhjä viesti.');
+      const s = r.seats[me];
+      const now = Date.now();
+      if (s.lastChat && now - s.lastChat < 700) throw new G.GameError('Hidasta vähän 🙂');
+      s.lastChat = now;
+      r.chatSeq++;
+      r.chat.push({ id: r.chatSeq, name: s.name, text, t: now });
+      if (r.chat.length > 200) r.chat.shift();
+      break;
+    }
+    case 'move':
+      if (!r.game) throw new G.GameError('Peli ei ole käynnissä.');
+      G.apply(r.game, me, body.move);
+      afterMove(r);
+      break;
+    default:
+      throw new G.GameError('Tuntematon toiminto.');
+  }
+  broadcast(r);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- HTTP
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', d => { data += d; if (data.length > 20000) { reject(new Error('liian suuri')); req.destroy(); } });
+    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { reject(e); } });
+  });
+}
+
+// Tiedosto Range-tuella (äänitiedostot toimivat kaikissa selaimissa)
+function serveFile(req, res, file, type) {
+  const stat = fs.statSync(file), size = stat.size;
+  const mtime = new Date(Math.floor(stat.mtimeMs / 1000) * 1000);
+  // no-cache = selain tarkistaa aina, onko tiedosto muuttunut (esim. vaihdettu logo)
+  const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'Last-Modified': mtime.toUTCString() };
+  const ims = Date.parse(req.headers['if-modified-since'] || '');
+  if (!req.headers.range && !isNaN(ims) && mtime.getTime() <= ims) { res.writeHead(304, headers); return res.end(); }
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (m) {
+    let start = m[1] === '' ? size - Number(m[2]) : Number(m[1]);
+    let end = m[1] !== '' && m[2] !== '' ? Number(m[2]) : size - 1;
+    if (isNaN(start) || start < 0 || start >= size || end < start) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end();
+    }
+    end = Math.min(end, size - 1);
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': size });
+  fs.createReadStream(file).pipe(res);
+}
+
+function json(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return fs.createReadStream(INDEX).pipe(res);
+    }
+    if (req.method === 'GET' && !url.pathname.startsWith('/api')) {
+      const file = path.normalize(path.join(PUBLIC, decodeURIComponent(url.pathname)));
+      const type = MIME[path.extname(file).toLowerCase()];
+      if (type && file.startsWith(PUBLIC + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        return serveFile(req, res, file, type);
+      }
+    }
+    if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size });
+    if (req.method === 'GET' && url.pathname === '/api/check') {
+      const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
+      const ok = r && seatOf(r, url.searchParams.get('token')) >= 0;
+      return json(res, ok ? 200 : 404, { ok: !!ok });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/events') {
+      const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
+      const seat = r ? seatOf(r, url.searchParams.get('token')) : -1;
+      if (!r || seat < 0) return json(res, 404, { error: 'Huonetta tai paikkaa ei löytynyt.' });
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache',
+        Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+      });
+      res.write('retry: 2000\n\n');
+      const client = { res, token: url.searchParams.get('token') };
+      r.clients.add(client);
+      broadcast(r); // kaikki näkevät, että pelaaja on paikalla
+      const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+      req.on('close', () => { clearInterval(ping); r.clients.delete(client); if (rooms.has(r.code)) broadcast(r); });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api') {
+      const body = await readBody(req);
+      return json(res, 200, handle(body));
+    }
+    json(res, 404, { error: 'Ei löytynyt' });
+  } catch (e) {
+    if (e instanceof G.GameError) return json(res, 400, { error: e.message });
+    console.error(e);
+    json(res, 500, { error: 'Palvelinvirhe' });
+  }
+});
+
+// Vanhat huoneet pois
+setInterval(() => {
+  const now = Date.now();
+  for (const [c, r] of rooms) {
+    if (r.clients.size === 0 && now - r.touched > ROOM_TTL) { clearTimeout(r.botTimer); rooms.delete(c); }
+  }
+}, 600000).unref();
+
+server.listen(PORT, () => console.log(`Koira käynnissä: http://localhost:${PORT}`));

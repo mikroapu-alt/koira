@@ -1,0 +1,57 @@
+# Koira 🐕 – korttipeli selaimessa
+
+Suomalainen Koira-korttipeli verkossa 3–6 pelaajalle. Jokainen pelaa omalta laitteeltaan (kone tai puhelin) ja näkee vain omat korttinsa. Puuttuvat pelaajat voi korvata boteilla.
+
+Ulkoisia riippuvuuksia ei ole: tarvitaan vain Node.js 18 tai uudempi.
+
+## Kokeile omalla koneella
+
+```bash
+node server.js
+```
+
+Avaa selaimessa http://localhost:3000. Saman lähiverkon kaverit pääsevät mukaan osoitteella `http://<koneesi-IP>:3000`.
+
+Pelilogiikan testit ajetaan komennolla `node test.js`.
+
+## Verkkoon kaikkien pelattavaksi (esim. Render, ilmainen)
+
+1. Lataa tämä kansio GitHubiin omaksi repoksesi.
+2. Valitse render.com:ssa **New → Web Service** ja yhdistä repo.
+3. Asetukset: Build command jätetään tyhjäksi (tai `true`), Start command on `node server.js`.
+4. Saat osoitteen, esim. `https://koira-xxxx.onrender.com`. Se on valmis jaettavaksi.
+
+Sama toimii Fly.io:ssa, Railwayssa tai omalla palvelimella. Palvelin kuuntelee porttia, jonka ympäristömuuttuja `PORT` kertoo.
+
+Huomioita:
+- Render nukahtaa ilmaisversiossa noin 15 minuutin käyttämättömyyden jälkeen. Herääminen kestää ensimmäisellä kerralla vajaan minuutin.
+- Huoneet ja illan pistetilanne ovat palvelimen muistissa, joten ne katoavat, jos palvelin käynnistyy uudelleen.
+
+## Miten pelataan
+
+1. Yksi pelaajista luo huoneen ja lähettää kutsulinkin muille WhatsApp-napilla tai kopioimalla (tai kertoo nelikirjaimisen koodin). Jos peli on avattu osoitteessa localhost, linkkiin tulee automaattisesti koneen lähiverkko-osoite.
+2. Muut avaavat linkin ja kirjoittavat nimensä.
+3. Vetäjä voi lisätä botteja, kytkeä suorat päälle tai pois ja valita vuoron aikarajan (oletus 30 s; kun aika loppuu, peli tekee siirron pelaajan puolesta). Kun pelaajia on 3–6, peli voi alkaa.
+4. Kortti valitaan napauttamalla ja pelataan **Pelaa**-napilla, tai suoraan tuplaklikkauksella. Suoraa pelatessa valitaan useampi kortti (vain tikin aloittajana).
+5. Jos yhteys katkeaa, saman linkin avaaminen samalla laitteella palauttaa pelaajan omalle paikalleen. Vetäjä voi myös korvata poissa olevan pelaajan botilla ja palauttaa paikan myöhemmin.
+
+## Ääni ja chatti
+
+- Päävalikossa ja aulassa soi musiikki (`public/koira.mp3`). Se häivytetään pois, kun peli alkaa, ja palaa aulaan palatessa. Selaimet sallivat äänen vasta ensimmäisen klikkauksen jälkeen.
+- Pelissä on ääniefektit: kortin pelaus, oma vuoro, tikin voitto, nosto, sota, pois pääseminen ja koiran haukku lopussa. Efektit tehdään selaimessa, joten erillisiä äänitiedostoja ei tarvita.
+- Oikean yläkulman napeista saa musiikin 🎵 ja efektit 🔊 pois päältä erikseen. Valinta muistetaan.
+- 💬-napista aukeaa huoneen chatti, jossa on myös pikaviestit. Lukemattomien viestien määrä näkyy napissa.
+
+## Käytetyt säännöt
+
+- Kaikille jaetaan 3 korttia ja loput jäävät pakaksi. Kättä täydennetään kolmeen jokaisen tikin jälkeen.
+- **Vaihe 1:** jokainen pelaa yhden kortin, ja maalla ei ole väliä. Isoin kortti vie tikin (ässä on isoin). Kortin voi myös riskeerata suoraan pakasta.
+- **Sota:** jos suurin arvo on tasan usealla, nämä pelaajat pelaavat uudet kortit ja isoin vie kaiken. Jos sotaan osallistuvan käsi on tyhjä, hän riskeeraa pakasta.
+- **Valtti:** pakan viimeisen kortin saaja pitää sen piilossa, ja kortti kuuluu hänen voitettuihin kortteihinsa.
+- **Vaihe 2:** vaiheessa 1 voitetut kortit ovat uusi käsi, ja valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla, jota saa käyttää aina. Valtti lyödään isommalla valtilla.
+- **Suorat** (valinnainen): tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.
+- Jos pelaaja ei lyö, hän nostaa tikin ensimmäisen kortin, tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja tikki jatkuu seuraavalla.
+- Tikki kaatuu, kun jokainen on ollut kerran vuorossa. Pöytään jääneet kortit poistuvat pelistä (kaato), ja viimeksi lyönyt aloittaa seuraavan tikin.
+- Korteista eroon päässeet saavat sijat järjestyksessä, ja viimeinen on koira. Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0.
+
+Säännöt ovat tiedostossa `game.js`, jos haluat muuttaa jotain.

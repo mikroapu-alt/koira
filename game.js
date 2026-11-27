@@ -1,0 +1,367 @@
+'use strict';
+// Koira – pelilogiikka (ei riippuvuuksia, toimii sekä palvelimella että testeissä)
+
+const SUITS = ['S', 'H', 'D', 'C'];
+const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const RANK_NAME = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const HAND_SIZE = 3;
+
+function cardName(c) { return (RANK_NAME[c.r] || String(c.r)) + SUIT_SYM[c.s]; }
+function cardsName(cs) { return cs.map(cardName).join(' '); }
+
+function makeDeck() {
+  const d = [];
+  for (const s of SUITS) for (let r = 2; r <= 14; r++) d.push({ id: s + r, s, r });
+  return d;
+}
+
+function shuffle(a, rnd = Math.random) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+class GameError extends Error {}
+function fail(msg) { throw new GameError(msg); }
+
+function log(st, msg) {
+  st.seq = (st.seq || 0) + 1;
+  st.log.push(msg);
+  if (st.log.length > 200) st.log.shift();
+}
+
+// Pelaajat kierrossa alkaen `from`, ehdon täyttävät
+function rotation(st, from, pred) {
+  const r = [];
+  for (let k = 0; k < st.n; k++) {
+    const i = (from + k) % st.n;
+    if (pred(i)) r.push(i);
+  }
+  return r;
+}
+function nextActive(st, i) {
+  for (let k = 1; k <= st.n; k++) {
+    const j = (i + k) % st.n;
+    if (!st.players[j].out) return j;
+  }
+  return -1;
+}
+function activeCount(st) { return st.players.filter(p => !p.out).length; }
+
+// ---------------------------------------------------------------- uusi peli
+function newGame(names, opts = {}) {
+  const n = names.length;
+  if (n < 3 || n > 6) fail('Pelaajia pitää olla 3–6.');
+  const rnd = opts.rnd || Math.random;
+  const deck = shuffle(makeDeck(), rnd);
+  const players = names.map(name => ({ name, hand: [], won: [], out: false }));
+  const dealer = ((opts.dealer || 0) % n + n) % n;
+  const st = {
+    phase: 'p1', n, players, deck,
+    trump: null, trumpHolder: null,
+    sequences: opts.sequences !== false,
+    dealer, turn: null, trick: null, lastTrick: null,
+    placements: [], loser: null, discard: 0, log: [],
+  };
+  for (let k = 0; k < HAND_SIZE; k++) {
+    for (let i = 0; i < n; i++) players[(dealer + 1 + i) % n].hand.push(deck.pop());
+  }
+  log(st, `Jako: ${players[dealer].name} jakoi. Vaihe 1 alkaa.`);
+  startTrickP1(st, (dealer + 1) % n);
+  return st;
+}
+
+// ---------------------------------------------------------------- vaihe 1
+function startTrickP1(st, from) {
+  const order = rotation(st, from, i => st.players[i].hand.length > 0);
+  if (order.length === 0) return toPhase2(st);
+  st.trick = { order, plays: [], rounds: [], pot: [] };
+  st.turn = order[0];
+}
+
+function canPlayP1(st, i) { return st.players[i].hand.length > 0 || st.deck.length >= 2; }
+
+function p1Action(st, p, a) {
+  const t = st.trick;
+  const pl = st.players[p];
+  let card;
+  if (a.type === 'risk') {
+    if (st.deck.length < 2) fail('Pakasta ei voi enää riskeerata.');
+    card = st.deck.pop();
+    log(st, `${pl.name} riskeerasi pakasta: ${cardName(card)}`);
+  } else if (a.type === 'play') {
+    const ids = a.cards || [a.card];
+    if (ids.length !== 1) fail('Vaiheessa 1 pelataan yksi kortti kerrallaan.');
+    const idx = pl.hand.findIndex(c => c.id === ids[0]);
+    if (idx < 0) fail('Sinulla ei ole sitä korttia.');
+    card = pl.hand.splice(idx, 1)[0];
+    log(st, `${pl.name} pelasi ${cardName(card)}`);
+  } else fail('Tuntematon siirto.');
+
+  t.plays.push({ p, cards: [card] });
+  t.pot.push(card);
+  if (t.plays.length < t.order.length) { st.turn = t.order[t.plays.length]; return; }
+
+  // Kaikki pelanneet: ratkaise
+  const max = Math.max(...t.plays.map(x => x.cards[0].r));
+  const tied = t.plays.filter(x => x.cards[0].r === max).map(x => x.p);
+  let winner;
+  if (tied.length > 1) {
+    const cont = tied.filter(i => canPlayP1(st, i));
+    if (cont.length >= 2) {
+      t.rounds.push(t.plays);
+      t.plays = [];
+      t.order = cont;
+      st.turn = cont[0];
+      log(st, `Sota! ${cont.map(i => st.players[i].name).join(' ja ')} pelaavat uudestaan.`);
+      return;
+    }
+    winner = cont.length ? cont[0] : tied[0];
+  } else winner = tied[0];
+
+  t.rounds.push(t.plays);
+  st.players[winner].won.push(...t.pot);
+  st.trickNo = (st.trickNo || 0) + 1;
+  st.lastTrick = { phase: 1, kind: 'won', who: winner, rounds: t.rounds, no: st.trickNo };
+  log(st, `${st.players[winner].name} voitti tikin (${t.pot.length} korttia).`);
+  st.trick = null;
+  refill(st, winner);
+  startTrickP1(st, winner);
+}
+
+function refill(st, from) {
+  for (let k = 0; k < st.n && st.deck.length; k++) {
+    const i = (from + k) % st.n;
+    const h = st.players[i].hand;
+    while (h.length < HAND_SIZE && st.deck.length) {
+      if (st.deck.length === 1) {
+        st.trump = st.deck.pop();
+        st.trumpHolder = i;
+        log(st, `${st.players[i].name} sai pakan viimeisen kortin – se on valttikortti (piilossa).`);
+        return;
+      }
+      h.push(st.deck.pop());
+    }
+  }
+}
+
+function toPhase2(st) {
+  if (st.trump) st.players[st.trumpHolder].won.push(st.trump);
+  st.phase = 'p2';
+  st.trick = null;
+  st.lastTrick = null;
+  log(st, `Vaihe 2 alkaa! Valtti on ${SUIT_SYM[st.trump.s]} (${cardName(st.trump)}, ${st.players[st.trumpHolder].name}).`);
+  st.players.forEach((p, i) => {
+    p.hand = p.won; p.won = [];
+    if (p.hand.length === 0) { p.out = true; st.placements.push(i); log(st, `${p.name} ei saanut yhtään korttia – pääsi heti pois!`); }
+  });
+  if (activeCount(st) <= 1) return finish(st);
+  const lead = st.players[st.trumpHolder].out ? nextActive(st, st.trumpHolder) : st.trumpHolder;
+  startTrickP2(st, lead);
+}
+
+// ---------------------------------------------------------------- vaihe 2
+// Suora: vähintään 2 saman maan peräkkäistä korttia, alkaa aina kakkosesta
+function isValidRun(cards) {
+  if (cards.length < 2) return false;
+  if (!cards.every(c => c.s === cards[0].s)) return false;
+  const rs = cards.map(c => c.r).sort((a, b) => a - b);
+  return rs.every((r, k) => r === k + 2);
+}
+function isValidSet(cards, sequences) {
+  if (cards.length === 1) return true;
+  return !!sequences && isValidRun(cards);
+}
+
+// Lyökö kortti `c` pöydän päällimmäisen kortin `top`?
+function beatsCard(c, top, trumpSuit) {
+  if (top.s === trumpSuit) return c.s === trumpSuit && c.r > top.r;
+  if (c.s === trumpSuit) return true; // valttia saa käyttää aina
+  return c.s === top.s && c.r > top.r;
+}
+// Pöydän päällimmäinen kortti = viimeisen pelin ylin kortti
+function topCard(st) {
+  const pl = st.trick.plays;
+  if (!pl.length) return null;
+  const cs = pl[pl.length - 1].cards;
+  return cs[cs.length - 1];
+}
+
+function startTrickP2(st, from) {
+  if (activeCount(st) <= 1) return finish(st);
+  const lead = st.players[from].out ? nextActive(st, from) : from;
+  st.trick = { need: activeCount(st), plays: [], actions: 0 };
+  st.turn = lead;
+}
+
+function p2Action(st, p, a) {
+  const t = st.trick;
+  const pl = st.players[p];
+  if (a.type === 'take') {
+    if (t.plays.length === 0) fail('Pöydällä ei ole nostettavaa – aloita pelaamalla kortti.');
+    // Nostetaan tikin ensimmäinen kortti – tai koko suora, jos tikki alkoi kakkosesta alkavalla suoralla
+    const first = t.plays.shift();
+    pl.hand.push(...first.cards);
+    t.actions++;
+    log(st, `${pl.name} ei lyönyt ja nosti ${cardsName(first.cards)}`);
+    return afterP2(st, p);
+  }
+  if (a.type !== 'play') fail('Tuntematon siirto.');
+  const ids = a.cards || [a.card];
+  if (!Array.isArray(ids) || new Set(ids).size !== ids.length) fail('Virheelliset kortit.');
+  const cards = ids.map(id => pl.hand.find(c => c.id === id));
+  if (cards.some(c => !c)) fail('Sinulla ei ole niitä kortteja.');
+  cards.sort((x, y) => x.r - y.r);
+  if (t.plays.length > 0) {
+    if (cards.length !== 1) fail('Lyödä voi vain yhdellä kortilla.');
+    if (!beatsCard(cards[0], topCard(st), st.trump.s)) fail('Tuo ei lyö pöydän korttia. Lyö isommalla samaa maata tai valtilla – tai nosta.');
+  } else if (cards.length > 1) {
+    if (!st.sequences) fail('Suorat eivät ole käytössä – pelaa yksi kortti.');
+    if (!isValidRun(cards)) fail('Suoran pitää olla saman maan kortteja kakkosesta alkaen (esim. 2♥ 3♥ 4♥).');
+  }
+  pl.hand = pl.hand.filter(c => !ids.includes(c.id));
+  t.plays.push({ p, cards });
+  t.actions++;
+  log(st, `${pl.name} ${t.plays.length === 1 ? 'aloitti' : 'löi'} ${cardsName(cards)}`);
+  if (pl.hand.length === 0) {
+    pl.out = true;
+    st.placements.push(p);
+    log(st, `${pl.name} pääsi korteista eroon! Sija ${st.placements.length}.`);
+  }
+  return afterP2(st, p);
+}
+
+function afterP2(st, p) {
+  const t = st.trick;
+  const done = activeCount(st) <= 1 || t.actions >= t.need;
+  if (!done) { st.turn = nextActive(st, p); return; }
+  // Kaato: pöydälle jääneet kortit pois pelistä
+  const n = t.plays.reduce((s, x) => s + x.cards.length, 0);
+  st.discard += n;
+  st.trickNo = (st.trickNo || 0) + 1;
+  const lastPlayer = t.plays.length ? t.plays[t.plays.length - 1].p : null;
+  st.lastTrick = n ? { phase: 2, kind: 'discard', who: lastPlayer, plays: t.plays, no: st.trickNo } : null;
+  st.trick = null;
+  if (activeCount(st) <= 1) return finish(st);
+  if (lastPlayer != null) {
+    log(st, `Kaato! ${st.players[lastPlayer].name} aloittaa seuraavan.`);
+    return startTrickP2(st, lastPlayer);
+  }
+  return startTrickP2(st, nextActive(st, p));
+}
+
+function finish(st) {
+  st.phase = 'over';
+  st.trick = null;
+  st.turn = null;
+  const left = st.players.findIndex(p => !p.out);
+  st.loser = left;
+  if (left >= 0) {
+    st.placements.push(left);
+    log(st, `Peli päättyi. ${st.players[left].name} on KOIRA! 🐕`);
+  }
+}
+
+// ---------------------------------------------------------------- julkinen rajapinta
+function apply(st, p, a) {
+  if (!a || typeof a !== 'object') fail('Virheellinen siirto.');
+  if (st.phase === 'over') fail('Peli on päättynyt.');
+  if (st.turn !== p) fail('Ei ole sinun vuorosi.');
+  if (st.phase === 'p1') return p1Action(st, p, a);
+  return p2Action(st, p, a);
+}
+
+function sortHand(hand, trumpSuit) {
+  const order = s => (s === trumpSuit ? 10 : SUITS.indexOf(s));
+  return hand.slice().sort((a, b) => order(a.s) - order(b.s) || a.r - b.r);
+}
+
+// Mitä pelaaja `me` saa nähdä (piilotettu tieto pois)
+function view(st, me) {
+  const trumpVisible = st.phase !== 'p1' || me === st.trumpHolder;
+  return {
+    phase: st.phase,
+    n: st.n,
+    me,
+    turn: st.turn,
+    sequences: st.sequences,
+    dealer: st.dealer,
+    players: st.players.map((p, i) => ({
+      name: p.name, hand: p.hand.length, won: p.won.length, out: p.out,
+      place: st.placements.indexOf(i) + 1 || null,
+    })),
+    hand: me != null && st.players[me] ? sortHand(st.players[me].hand, st.phase === 'p1' ? null : st.trump && st.trump.s) : [],
+    deck: st.deck.length,
+    trumpSet: !!st.trump,
+    trump: trumpVisible ? st.trump : null,
+    trumpHolder: st.trump ? st.trumpHolder : null,
+    trick: st.trick ? (st.phase === 'p1'
+      ? { rounds: st.trick.rounds, plays: st.trick.plays, war: st.trick.rounds.length > 0 }
+      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions }) : null,
+    discard: st.discard,
+    lastTrick: st.lastTrick,
+    placements: st.placements,
+    loser: st.loser,
+    canRisk: st.phase === 'p1' && st.deck.length >= 2,
+    log: st.log.slice(-40),
+    logSeq: st.seq || 0,
+  };
+}
+
+// ---------------------------------------------------------------- botti
+// Pisin kakkosesta alkava suora annetusta maasta
+function runFromTwo(hand, suit) {
+  const rs = new Set(hand.filter(c => c.s === suit).map(c => c.r));
+  const run = [];
+  for (let r = 2; rs.has(r); r++) run.push(hand.find(c => c.s === suit && c.r === r));
+  return run.length >= 2 ? run : null;
+}
+
+function botAction(st, p) {
+  const hand = st.players[p].hand;
+  if (st.phase === 'p1') {
+    if (hand.length === 0) return { type: 'risk' };
+    const sorted = hand.slice().sort((a, b) => a.r - b.r);
+    const plays = st.trick.plays;
+    if (plays.length === 0) return { type: 'play', card: sorted[0].id };
+    const max = Math.max(...plays.map(x => x.cards[0].r));
+    const potSize = st.trick.pot.length;
+    const winner = sorted.find(c => c.r > max);
+    if (winner && (potSize >= 2 || winner.r <= 10)) return { type: 'play', card: winner.id };
+    return { type: 'play', card: sorted[0].id };
+  }
+  const T = st.trump.s;
+  if (st.trick.plays.length === 0) {
+    if (st.sequences) {
+      const runs = SUITS.filter(s => s !== T).map(s => runFromTwo(hand, s)).filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      if (runs.length) return { type: 'play', cards: runs[0].map(c => c.id) };
+    }
+    const nonTrump = hand.filter(c => c.s !== T);
+    const pool = nonTrump.length ? nonTrump : hand;
+    // vähän satunnaisuutta, ettei peli jää kiertämään samoja kortteja
+    const sorted = pool.slice().sort((a, b) => a.r - b.r);
+    const pick = sorted[Math.random() < 0.75 ? 0 : Math.floor(Math.random() * sorted.length)];
+    return { type: 'play', cards: [pick.id] };
+  }
+  const top = topCard(st);
+  const cands = hand.filter(c => beatsCard(c, top, T));
+  if (!cands.length) return { type: 'take' };
+  const cost = c => (c.s === T ? 100 : 0) + c.r;
+  cands.sort((a, b) => cost(a) - cost(b));
+  return { type: 'play', cards: [cands[0].id] };
+}
+
+// Aikaraja ylittyi: peli tekee siirron pelaajan puolesta
+function autoMove(st, p) {
+  log(st, `⏰ ${st.players[p].name}: aika loppui – peli valitsi siirron.`);
+  return apply(st, p, botAction(st, p));
+}
+
+module.exports = {
+  autoMove,
+  newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, cardName, GameError,
+  SUIT_SYM, makeDeck,
+};
