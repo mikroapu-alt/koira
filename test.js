@@ -97,6 +97,26 @@ function p2State(hands, trump) {
   assert.strictEqual(t.turn, 0, 'seuraava aloittaa');
 }
 
+// --- nostokoira: ilman kortteja jäänyt ei pääse pois
+{
+  const t = p2State([['H9', 'D4'], ['D10', 'C7'], []], 'S5');
+  assert(!t.players[2].out, 'nostokoira on yhä pelissä');
+  G.apply(t, 0, { type: 'play', cards: ['D4'] });
+  G.apply(t, 1, { type: 'play', cards: ['D10'] });
+  assert.strictEqual(t.turn, 2, 'nostokoiran vuoro');
+  assert.throws(() => G.apply(t, 2, { type: 'play', cards: ['H9'] }), /korttej/);
+  G.apply(t, 2, { type: 'take' });
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id), ['D4'], 'nostokoira nosti');
+}
+{
+  // Tyhjäkätinen ohitetaan, kun pöytä on tyhjä
+  const t = p2State([['H9', 'D4'], ['D10', 'C7'], []], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['D4'] });
+  G.apply(t, 1, { type: 'take' });     // nostaa D4, pöytä tyhjä
+  assert.strictEqual(t.turn, 0, 'nostokoira ohitettiin ja uusi tikki alkoi');
+  assert(t.log.some(m => m.includes('ohittaa')));
+}
+
 // --- virheelliset siirrot
 const st = G.newGame(['A', 'B', 'C'], { rnd: rng(3) });
 assert.throws(() => G.apply(st, (st.turn + 1) % 3, { type: 'play', card: 'X1' }), /vuorosi/);

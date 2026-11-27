@@ -153,11 +153,11 @@ function toPhase2(st) {
   st.trick = null;
   st.lastTrick = null;
   log(st, `Vaihe 2 alkaa! Valtti on ${SUIT_SYM[st.trump.s]} (${cardName(st.trump)}, ${st.players[st.trumpHolder].name}).`);
-  st.players.forEach((p, i) => {
+  st.players.forEach(p => {
     p.hand = p.won; p.won = [];
-    if (p.hand.length === 0) { p.out = true; st.placements.push(i); log(st, `${p.name} ei saanut yhtään korttia – pääsi heti pois!`); }
+    // Ilman kortteja jäänyt ei pääse pois, vaan on "nostokoira" ja joutuu nostamaan
+    if (p.hand.length === 0) log(st, `${p.name} ei saanut yhtään korttia – nostokoira! Joutuu nostamaan.`);
   });
-  if (activeCount(st) <= 1) return finish(st);
   const lead = st.players[st.trumpHolder].out ? nextActive(st, st.trumpHolder) : st.trumpHolder;
   startTrickP2(st, lead);
 }
@@ -191,7 +191,9 @@ function topCard(st) {
 
 function startTrickP2(st, from) {
   if (activeCount(st) <= 1) return finish(st);
-  const lead = st.players[from].out ? nextActive(st, from) : from;
+  let lead = st.players[from].out ? nextActive(st, from) : from;
+  // Tyhjäkätinen nostokoira ei voi aloittaa – vuoro siirtyy seuraavalle, jolla on kortteja
+  for (let k = 0; k < st.n && st.players[lead].hand.length === 0; k++) lead = nextActive(st, lead);
   st.trick = { need: activeCount(st), plays: [], actions: 0 };
   st.turn = lead;
 }
@@ -235,8 +237,19 @@ function p2Action(st, p, a) {
 
 function afterP2(st, p) {
   const t = st.trick;
-  const done = activeCount(st) <= 1 || t.actions >= t.need;
-  if (!done) { st.turn = nextActive(st, p); return; }
+  let done = activeCount(st) <= 1 || t.actions >= t.need;
+  let cur = p;
+  while (!done) {
+    cur = nextActive(st, cur);
+    // Tyhjäkätinen ei voi tehdä mitään tyhjän pöydän edessä: vuoro ohitetaan
+    if (st.players[cur].hand.length === 0 && t.plays.length === 0) {
+      t.actions++;
+      log(st, `${st.players[cur].name} ohittaa (ei kortteja).`);
+      done = t.actions >= t.need;
+      continue;
+    }
+    st.turn = cur; return;
+  }
   // Kaato: pöydälle jääneet kortit pois pelistä
   const n = t.plays.reduce((s, x) => s + x.cards.length, 0);
   st.discard += n;

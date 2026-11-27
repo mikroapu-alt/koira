@@ -52,6 +52,7 @@ Huomioita:
 - **Suorat** (valinnainen): tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.
 - Jos pelaaja ei lyö, hän nostaa tikin ensimmäisen kortin, tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja tikki jatkuu seuraavalla.
 - Tikki kaatuu, kun jokainen on ollut kerran vuorossa. Pöytään jääneet kortit poistuvat pelistä (kaato), ja viimeksi lyönyt aloittaa seuraavan tikin.
+- Nostokoira: jos pelaaja ei saanut vaiheessa 1 yhtään korttia, hän ei pääse pois, vaan joutuu nostamaan vuorollaan.
 - Korteista eroon päässeet saavat sijat järjestyksessä, ja viimeinen on koira. Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0.
 
 Säännöt ovat tiedostossa `game.js`, jos haluat muuttaa jotain.
