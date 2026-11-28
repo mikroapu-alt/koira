@@ -6,6 +6,8 @@ const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
 const G = require('./game');
+const FX = require('./fx');
+const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️'];
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -90,6 +92,9 @@ function roomView(r, me, spec) {
       turnDeadlineIn: r.deadline ? Math.max(0, r.deadline - Date.now()) : null,
       chat: r.chat.slice(-60),
       chatSeq: r.chatSeq,
+      taunts: r.taunts || 'normal',
+      lastLoser: r.lastLoser || null,
+      fx: { taunt: r.taunt || null, bubble: r.bubble || null, reacts: (r.reacts || []).slice(-6), now: Date.now() },
     },
     game: r.game ? G.view(r.game, me >= 0 ? me : null, { reveal: me < 0 && !!spec }) : null,
   };
@@ -118,18 +123,27 @@ function recordScores(r) {
     s.points += g.n - 1 - idx; // 1. sija = n-1 pistettä, koira = 0
     if (idx === 0) s.wins++;
     if (p === g.loser) s.losses++;
+    // voittoputki
+    s.streak = idx === 0 ? (s.streak || 0) + 1 : 0;
+    s.best = Math.max(s.best || 0, s.streak);
   });
+  r.lastLoser = g.loser != null ? g.players[g.loser].name : null;
 }
 
 function startGame(r) {
   // luovuttaneet palaavat pelaajiksi uuteen peliin
   r.seats.forEach(s => { if (s.resigned) { s.resigned = false; s.bot = false; } });
-  r.dealer = (r.dealer + 1) % r.seats.length;
+  // Koiran kosto: viime pelin koira jakaa
+  const li = r.lastLoser ? r.seats.findIndex(s => s.name === r.lastLoser) : -1;
+  r.dealer = li >= 0 ? li : (r.dealer + 1) % r.seats.length;
   r.game = G.newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer });
   r.scored = false;
+  r.reacts = [];
+  FX.gameStart(r, li >= 0 ? r.lastLoser : null);
 }
 
 function afterMove(r) {
+  try { FX.scan(r); } catch (e) { console.error('fx:', e); }
   if (r.game && r.game.phase === 'over' && !r.scored) { r.scored = true; recordScores(r); }
 }
 
@@ -291,6 +305,21 @@ function handle(body) {
     case 'avatar': {
       if (!HUMAN_AVATARS.includes(body.avatar)) throw new G.GameError('Tuntematon naama.');
       r.seats[me].avatar = body.avatar;
+      break;
+    }
+    case 'taunts':
+      needHost(); needLobby();
+      if (!['off', 'normal', 'rough'].includes(body.mode)) throw new G.GameError('Virheellinen valinta.');
+      r.taunts = body.mode;
+      break;
+    case 'react': {
+      const e = String(body.e || '');
+      if (!REACTIONS.includes(e)) throw new G.GameError('Tuntematon reaktio.');
+      const s = r.seats[me], now = Date.now();
+      if (s.lastReact && now - s.lastReact < 900) return { ok: true };
+      s.lastReact = now;
+      r.fxSeq = (r.fxSeq || 0) + 1;
+      r.reacts = (r.reacts || []).concat({ id: r.fxSeq, p: me, e, t: now }).slice(-6);
       break;
     }
     case 'sequences':

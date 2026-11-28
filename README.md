@@ -42,6 +42,15 @@ Huomioita:
 - Pelissä on ääniefektit: kortin pelaus, oma vuoro, tikin voitto, nosto, sota, pois pääseminen ja koiran haukku lopussa. Efektit tehdään selaimessa, joten erillisiä äänitiedostoja ei tarvita.
 - Oikean yläkulman napeista saa musiikin 🎵 ja efektit 🔊 pois päältä erikseen. Valinta muistetaan.
 - 💬-napista aukeaa huoneen chatti, jossa on myös pikaviestit. Lukemattomien viestien määrä näkyy napissa.
+- 😀-napista voi lähettää pikareaktion, joka lentää oman naaman yläpuolelle.
+
+## Herjat ja hupi
+
+- Peli herjaa välillä ruudun keskellä: huonoista ja hyvistä kasoista, sodista, riskeerauksista, valttikortista, isoista nostoista, valttilyönneistä, pitkistä suorista, pois pääsemisestä ja koiran kaksintaistelusta. Herjoja tulee harvakseltaan (vähintään noin 20 s välein ja vain osalla kerroista). Tekstit ovat tiedostossa `fx.js`.
+- Vetäjä valitsee aulassa herjat: pois, normaalit tai rajut (aikuisille).
+- Botit kommentoivat puhekuplissa rotunsa tyyliin.
+- Yli 20 s miettivä pelaaja nukahtaa 💤.
+- Viime pelin koira saa 🐕-merkin nimensä viereen ja jakaa seuraavan pelin (koiran kosto). Illan tilanteessa näkyy voittoputki 🔥 ja pisin putki.
 
 ## Käytetyt säännöt
 

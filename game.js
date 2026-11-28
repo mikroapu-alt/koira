@@ -113,7 +113,7 @@ function p1Action(st, p, a) {
     }
   } else fail('Tuntematon siirto.');
 
-  t.plays.push({ p, cards: [card] });
+  t.plays.push({ p, cards: [card], risk: a.type === 'risk' || undefined });
   t.pot.push(card);
   ev(st, { type: 'play', p, cards: [card], risk: a.type === 'risk' });
   if (t.plays.length < t.order.length) { st.turn = t.order[t.plays.length]; return; }
@@ -141,7 +141,8 @@ function p1Action(st, p, a) {
   st.trickNo = (st.trickNo || 0) + 1;
   st.lastTrick = { phase: 1, kind: 'won', who: winner, rounds: t.rounds, no: st.trickNo };
   log(st, `${st.players[winner].name} voitti tikin (${t.pot.length} korttia).`);
-  ev(st, { type: 'win', p: winner, cards: t.pot.slice() });
+  const riskers = [...new Set(t.rounds.flat().filter(x => x.risk).map(x => x.p))];
+  ev(st, { type: 'win', p: winner, cards: t.pot.slice(), riskers });
   st.trick = null;
   refill(st, winner);
   startTrickP1(st, winner);
@@ -167,6 +168,7 @@ function drawOne(st, i) {
     st.trump = st.deck.pop();
     st.trumpHolder = i;
     log(st, `${st.players[i].name} sai pakan viimeisen kortin – se on valttikortti (piilossa).`);
+    ev(st, { type: 'trumpcard', p: i });
     return;
   }
   st.players[i].hand.push(st.deck.pop());
@@ -181,6 +183,7 @@ function refill(st, from) {
         st.trump = st.deck.pop();
         st.trumpHolder = i;
         log(st, `${st.players[i].name} sai pakan viimeisen kortin – se on valttikortti (piilossa).`);
+        ev(st, { type: 'trumpcard', p: i });
         return;
       }
       h.push(st.deck.pop());
