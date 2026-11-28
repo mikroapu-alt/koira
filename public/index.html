@@ -588,7 +588,7 @@ function rulesHTML(open) {
       <li><b>Valtti:</b> pakan viimeinen kortti. Sen saaja pitää sen piilossa, ja maa paljastuu vaiheen 2 alussa.</li>
       <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ovat uusi käsi. Valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
       <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
-      <li><b>Kakkosen jatkaminen:</b> jos pöydän päällimmäinen kortti on kakkonen, sen voi lyödä jatkamalla suoraa samassa maassa (esim. 2♥ pöydässä → 3♥ 4♥ 5♥).</li>
+      <li><b>Suoran jatkaminen:</b> jos pöydässä on kakkosesta alkava suora (myös pelkkä kakkonen), sitä saa jatkaa samasta maasta niin pitkälle kuin kortteja riittää (esim. 2♥ 3♥ pöydässä → 4♥ 5♥ 6♥). Nostaja nostaa koko suoran.</li>
       <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja seuraava lyö pöydän päällimmäistä korttia. Jos pöytä tyhjenee, seuraava aloittaa uuden tikin.</li>
       <li><b>Kaato:</b> tikki kaatuu, kun lyöntejä on yhtä monta kuin pelaajia. Nosto ei ole lyönti eikä kaada tikkiä, vaan vuoro jatkuu. Pöytään jääneet kortit poistuvat pelistä, ja kaatanut aloittaa uuden tikin.</li>
       <li><b>Nostokoira:</b> jos et saanut vaiheessa 1 yhtään korttia, et pääse pois, vaan joudut nostamaan, kun vuorosi tulee.</li>
@@ -696,7 +696,8 @@ function renderGame(conn) {
   const myTurn = g.turn === me && g.phase !== 'over';
   const handIds = new Set(g.hand.map(c => c.id));
   selected = myTurn ? selected.filter(id => handIds.has(id)) : [];
-  const topIsTwo = g.phase === 'p2' && g.sequences && g.trick && g.trick.plays.length && (() => { const l = g.trick.plays[g.trick.plays.length - 1].cards; return l[l.length - 1].r === 2; })();
+  const chain = g.phase === 'p2' && g.trick && g.trick.chain;   // pöydässä kakkosesta alkava suora
+  const topIsTwo = !!chain;
   if ((g.phase === 'p1' || (g.trick && g.trick.plays.length && !topIsTwo)) && selected.length > 1) selected = selected.slice(-1);
 
   const phaseShort = g.phase === 'p1' ? 'Vaihe 1' : g.phase === 'p2' ? `Vaihe 2 · ${SUIT[g.trump.s]}` : 'Loppu';
@@ -774,7 +775,7 @@ function renderGame(conn) {
       const takeTxt = (t.take || t.plays[0].cards).map(cname).join(' ');
       const topC = last[last.length - 1];
       if (!g.hand.length) status = `Sinulla ei ole kortteja – nosta ${takeTxt}.`;
-      else if (topIsTwo) status = `Lyö ${cname(topC)} tai jatka suoraa ${['3', '4', '5'].map(r => r + SUIT[topC.s]).join(' ')}… – tai nosta ${takeTxt}.`;
+      else if (topIsTwo) status = `Lyö ${cname(topC)} tai jatka suoraa ${[1, 2].map(k => cname({ r: chain.r + k, s: chain.s })).filter(x => !x.startsWith('undefined')).join(' ')}… – tai nosta ${takeTxt}.`;
       else status = `Lyö ${cname(topC)} yhdellä kortilla – tai nosta ${takeTxt}.`;
     } else status = 'Sinun vuorosi – aloita tikki' + (g.sequences ? ' (yksi kortti tai kakkosesta alkava suora).' : '.');
   } else status = `Vuorossa: ${esc(turnName)}`;
@@ -783,8 +784,8 @@ function renderGame(conn) {
   // Napit kiinteillä paikoilla: [Pelaa] [Riskeeraa / Jatka suoraa] [Nosta] – piilotettu nappi pitää paikkansa
   let contRun = null;
   if (myTurn && topIsTwo) {
-    const l = t.plays[t.plays.length - 1].cards, top2 = l[l.length - 1], run = [];
-    for (let r = 3; ; r++) { const c = g.hand.find(x => x.s === top2.s && x.r === r); if (!c) break; run.push(c); }
+    const run = [];
+    for (let r = chain.r + 1; ; r++) { const c = g.hand.find(x => x.s === chain.s && x.r === r); if (!c) break; run.push(c); }
     if (run.length >= 2) contRun = run;
   }
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
