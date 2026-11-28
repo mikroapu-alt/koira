@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Koira 🐕 – korttipeli verkossa</title>
 <link rel="icon" type="image/png" href="/favicon.png">
+<script src="/faces.js"></script>
 <style>
   :root {
     --felt: #3a2214; --felt-dark: #1c1109; --felt-light: #8a4a17;
@@ -260,6 +261,38 @@
   a.btn.wa { background: #25d366; color: #06301a; }
   a.btn.wa:hover { filter: brightness(1.06); }
 
+  /* naamat */
+  .avatar { flex: none; border-radius: 50%; line-height: 0; transform-origin: 50% 90%; }
+  .avatar svg { width: 100%; height: 100%; display: block; }
+  .av-chip { width: clamp(40px, 6.5vh, 64px); height: clamp(40px, 6.5vh, 64px); align-self: center; }
+  .av-me { width: clamp(34px, 5vh, 48px); height: clamp(34px, 5vh, 48px); display: inline-block; vertical-align: middle; margin-right: 8px; }
+  .av-lobby { width: 40px; height: 40px; }
+  .av-sum { width: 30px; height: 30px; margin-right: 8px; }
+  .avatar.turn { animation: avbob 1.3s ease-in-out infinite; box-shadow: 0 0 0 3px var(--gold); }
+  .avatar.anim-happy { animation: avjump .7s ease-out; }
+  .avatar.anim-sad { animation: avsad .9s ease-out; }
+  .avatar.anim-surprised { animation: avshake .5s ease-out; }
+  @keyframes avbob { 50% { transform: translateY(-3px) rotate(-3deg); } }
+  @keyframes avjump { 0% { transform: scale(1); } 30% { transform: translateY(-10px) scale(1.12) rotate(-6deg); } 55% { transform: translateY(0) scale(.96); } 75% { transform: translateY(-4px) rotate(4deg); } 100% { transform: none; } }
+  @keyframes avsad { 0% { transform: none; } 40% { transform: translateY(4px) scale(.92) rotate(-5deg); } 70% { transform: translateY(3px) rotate(4deg); } 100% { transform: none; } }
+  @keyframes avshake { 0%, 100% { transform: none; } 25% { transform: rotate(-10deg) scale(1.1); } 75% { transform: rotate(10deg) scale(1.1); } }
+  .avbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; background: none; box-shadow: none; color: var(--muted); font-size: 11px; font-weight: 600; }
+  .avbtn:hover .avatar { box-shadow: 0 0 0 3px var(--gold); }
+  .facegrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .facepick { display: flex; flex-direction: column; align-items: center; gap: 6px; background: rgba(255,255,255,.07); color: var(--ink); box-shadow: none; padding: 10px; font-size: 16px; }
+  .facepick svg { width: 84px; height: 84px; }
+  .facepick.on { background: rgba(255,159,28,.25); outline: 3px solid var(--gold); }
+  .placement { align-items: center; }
+  .hpile { position: relative; display: inline-block; height: 14px; vertical-align: -2px; margin-left: 6px; }
+  .hpile i { position: absolute; top: 0; width: 10px; height: 14px; border-radius: 2px; background: repeating-linear-gradient(45deg, var(--red) 0 2px, #fff 2px 3px); border: 1.5px solid #fff; }
+  .hpn { font-size: 12px; margin-left: 3px; color: var(--ink); }
+  /* lentävät kortit */
+  #flyLayer { position: fixed; inset: 0; pointer-events: none; z-index: 13; }
+  .fly { position: fixed; }
+  .fly .card { width: 100% !important; height: 100% !important; }
+  /* yläpalkki */
+  .topbar .roomcode { font-weight: 700; letter-spacing: 1px; }
+
   /* chattikuplat puhelimella */
   #chatToasts { position: fixed; left: 10px; right: 86px; bottom: 16px; z-index: 14; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
   .ctoast { max-width: 100%; background: rgba(28,17,9,.9); border: 1px solid rgba(255,159,28,.45); border-radius: 16px 16px 16px 4px; padding: 8px 13px;
@@ -329,6 +362,14 @@
     body.inroom .bglogo { right: var(--chatw); }
   }
   @media (max-width: 600px) {
+    .av-chip { width: 34px; height: 34px; }
+    .av-me { width: 30px; height: 30px; margin-right: 5px; }
+    .game-mode .topbar { flex-wrap: nowrap; gap: 6px; }
+    .game-mode .topbar .phase { padding: 5px 10px; font-size: 15px !important; white-space: nowrap; }
+    .game-mode .topbar .roomcode { font-size: 13px; }
+    .game-mode .topbar .rulesbtn { padding: 5px 9px; font-size: 16px; }
+    .game-mode .topbar .toplogo { height: 40px; }
+    .facepick svg { width: 64px; height: 64px; }
     .pile { width: 26px; }
     .pile i, .pile .empty { width: 22px; height: 30px; border-width: 2px; }
     .pile b { width: 22px; bottom: 7px; font-size: 12px; }
@@ -384,6 +425,7 @@
   <button id="sfxBtn" title="Ääniefektit">🔊</button>
 </div>
 <div id="chatToasts"></div>
+<div id="flyLayer"></div>
 <div id="chatRoot" class="hidden">
   <button id="chatBtn" title="Chatti">💬</button>
   <div id="chatPanel" class="hidden">
@@ -496,12 +538,12 @@ function renderHome() {
   const join = async code => {
     const n = getName(); if (!n) return;
     roomCode = code.toUpperCase();
-    const j = await api('join', { name: n, room: roomCode, token: localStorage.getItem('koira:' + roomCode) });
+    const j = await api('join', { name: n, room: roomCode, token: localStorage.getItem('koira:' + roomCode), avatar: localStorage.getItem('koira:avatar') || undefined });
     if (j) enterRoom(j.room, j.token);
   };
   document.getElementById('create').onclick = async () => {
     const n = getName(); if (!n) return;
-    const j = await api('create', { name: n });
+    const j = await api('create', { name: n, avatar: localStorage.getItem('koira:avatar') || undefined });
     if (j) enterRoom(j.room, j.token);
   };
   document.getElementById('join').onclick = () => {
@@ -596,6 +638,7 @@ function renderLobby(conn) {
       <div class="panel">
         <h2>Pelaajat (${R.seats.length}/6)</h2>
         ${R.seats.map((s, i) => `<div class="seat"><span class="dot ${s.connected ? '' : 'off'}"></span>
+          ${i === R.you ? `<button class="avbtn" id="pickFace" title="Vaihda naama">${avatarHTML(i, 'lobby')}<span>vaihda</span></button>` : avatarHTML(i, 'lobby')}
           <b>${esc(s.name)}</b> ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
           <span class="grow"></span>
           ${R.host && i !== R.you ? `<button class="small ghost" data-remove="${i}">Poista</button>` : ''}</div>`).join('')}
@@ -630,6 +673,7 @@ function renderLobby(conn) {
   on('addBot', () => api('addBot'));
   on('start', () => api('start'));
   on('rulesBtn', showRules);
+  on('pickFace', showFacePicker);
   on('leave', async () => {
     if (!confirm('Poistutaanko huoneesta?')) return;
     if (await api('leave')) { localStorage.removeItem('koira:' + roomCode); if (es) es.close(); data = null; tok = null; roomCode = ''; history.replaceState(null, '', location.pathname); renderHome(); }
@@ -643,8 +687,11 @@ function renderLobby(conn) {
 
 // ---------------------------------------------------------------- peli
 function renderGame(conn) {
+  const before = captureRects();
   $app.className = 'wrap game-mode';
   const R = data.room, g = data.game, me = R.you;
+  const phone = innerWidth <= 600;
+  const fresh = takeNewEvents(g);
   const P = g.players;
   const myTurn = g.turn === me && g.phase !== 'over';
   const handIds = new Set(g.hand.map(c => c.id));
@@ -652,12 +699,12 @@ function renderGame(conn) {
   const topIsTwo = g.phase === 'p2' && g.sequences && g.trick && g.trick.plays.length && (() => { const l = g.trick.plays[g.trick.plays.length - 1].cards; return l[l.length - 1].r === 2; })();
   if ((g.phase === 'p1' || (g.trick && g.trick.plays.length && !topIsTwo)) && selected.length > 1) selected = selected.slice(-1);
 
+  const phaseShort = g.phase === 'p1' ? 'Vaihe 1' : g.phase === 'p2' ? `Vaihe 2 · ${SUIT[g.trump.s]}` : 'Loppu';
   const phaseLabel = g.phase === 'p1' ? 'Vaihe 1 · keräys'
     : g.phase === 'p2' ? `Vaihe 2 · valtti ${SUIT[g.trump.s]} ${SUITNAME[g.trump.s]}` : 'Peli päättyi';
 
   // Vastustajat alkaen minusta seuraavasta
   const order = []; for (let k = 1; k < g.n; k++) order.push((me + k) % g.n);
-  const phone = innerWidth <= 600;
   const oppHTML = order.map(i => {
     const p = P[i], seat = R.seats[i] || {};
     const badges = [];
@@ -669,11 +716,11 @@ function renderGame(conn) {
     else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
     const hostBtn = R.host && !seat.origBot && (!seat.connected || seat.bot) && g.phase !== 'over'
       ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
-    return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}"><div class="oppmain">
-      <div class="name">${esc(p.name)}</div>
-      <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}${g.phase === 'p1' && !phone ? ` · ${p.won} kerätty` : ''}</div>
+    return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
+      <div class="name">${esc(phone ? p.name.replace(' 🤖', '') : p.name)}</div>
+      <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}${g.phase === 'p1' && !phone ? ` · ${p.won} kerätty` : ''}${g.phase === 'p1' && phone ? hpileHTML(p.won) : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}</div>
-      ${g.phase === 'p1' ? pileHTML(p.won) : ''}</div>`;
+      ${g.phase === 'p1' && !phone ? pileHTML(p.won) : ''}</div>`;
   }).join('');
 
   // Pöytä: sivupaneeli
@@ -755,7 +802,7 @@ function renderGame(conn) {
   if (g.phase === 'over') {
     over = `<div class="overlay"><div class="panel summary">
       <h2>Peli päättyi</h2>
-      ${g.placements.map((p, k) => `<div class="placement ${p === g.loser ? 'koira' : ''}"><span style="width:28px">${p === g.loser ? '🐕' : k + 1 + '.'}</span>
+      ${g.placements.map((p, k) => `<div class="placement ${p === g.loser ? 'koira' : ''}"><span style="width:28px">${p === g.loser ? '🐕' : k + 1 + '.'}</span>${avatarHTML(p, 'sum', false, p === g.loser ? 'sad' : k === 0 ? 'happy' : 'neutral')}
         <span class="grow">${esc(P[p].name)}${p === me ? ' (sinä)' : ''}</span>${p === g.loser ? '<span>KOIRA</span>' : ''}</div>`).join('')}
       <div class="row" style="margin-top:10px;justify-content:center">
         ${R.host ? `<button id="again">Uusi peli</button><button id="lobby" class="ghost">Aulaan</button>`
@@ -766,17 +813,18 @@ function renderGame(conn) {
   }
 
   $app.innerHTML = `${conn}
-    <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phaseLabel}</span><span class="muted">Huone ${R.code}</span><span class="grow"></span>
-      <button class="ghost small" id="showRules">Säännöt</button></div>
+    <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phone ? phaseShort : phaseLabel}</span><span class="roomcode muted">${phone ? '' : 'Huone '}${R.code}</span>
+      <button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button><span class="grow"></span></div>
     <div class="opps">${oppHTML}</div>
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
     <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
     <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
-    <div class="mebar">${g.phase === 'p1' ? pileHTML(P[me].won, true) : ''}<b>${esc(P[me].name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${P[me].won} kerätty` : ''}</span>
+    <div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(P[me].won, true) : ''}<b>${esc(P[me].name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${P[me].won} kerätty` : ''}</span>
       ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>
     ${over}`;
   fitGame(g.hand);
   paintTimer();
+  animateEvents(fresh, before, me);
 
   // Tapahtumat
   document.getElementById('hand').onclick = e => {
@@ -800,6 +848,125 @@ function renderGame(conn) {
   on('lobby', () => api('toLobby'));
   on('showRules', showRules);
   $app.querySelectorAll('[data-botify]').forEach(b => b.onclick = () => api('botify', { seat: Number(b.dataset.botify) }));
+}
+
+// ================= naamat ja ilmeet =================
+const expr = {}; // pelaaja -> { e, until, start }
+function setExpr(p, e, ms) {
+  if (p == null) return;
+  expr[p] = { e, until: ms ? Date.now() + ms : Infinity, start: Date.now() };
+  if (ms) setTimeout(() => { if (data) render(); }, ms + 60);
+}
+function exprOf(p) {
+  const x = expr[p];
+  if (x && Date.now() < x.until) return x;
+  return null;
+}
+function avatarHTML(i, size, turn, force) {
+  const seat = data && data.room.seats[i];
+  if (!seat) return '';
+  const x = exprOf(i);
+  const e = force || (x ? x.e : 'neutral');
+  const anim = !force && x && Date.now() - x.start < 350 ? ' anim-' + e : '';
+  return `<div class="avatar av-${size}${turn ? ' turn' : ''}${anim}" title="${esc(seat.name)}">${faceSVG(seat.avatar || 'mies', e)}</div>`;
+}
+function showFacePicker() {
+  const R = data.room, cur = (R.seats[R.you] || {}).avatar;
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="panel" style="max-width:560px"><h2>Valitse naamasi</h2>
+    <div class="facegrid">${HUMAN_FACES.map(f => `<button class="facepick ${f.id === cur ? 'on' : ''}" data-face="${f.id}">${faceSVG(f.id, 'happy')}<span>${f.label}</span></button>`).join('')}</div>
+    <div style="text-align:center;margin-top:12px"><button class="ghost" data-close>Sulje</button></div></div>`;
+  o.onclick = async e => {
+    const b = e.target.closest('[data-face]');
+    if (b) { localStorage.setItem('koira:avatar', b.dataset.face); await api('avatar', { avatar: b.dataset.face }); o.remove(); return; }
+    if (e.target === o || e.target.hasAttribute('data-close')) o.remove();
+  };
+  document.body.appendChild(o);
+}
+
+// ================= pelitapahtumat -> ilmeet ja animaatiot =================
+let lastEvn = null;
+const flyDest = {}; // kortti -> pelaaja, jolle se lentää pöydältä poistuessaan
+function takeNewEvents(g) {
+  if (lastEvn == null || g.evn < lastEvn) { lastEvn = g.evn; return []; } // ensimmäinen lataus: ei animoida vanhaa
+  const fresh = (g.events || []).filter(e => e.n > lastEvn);
+  lastEvn = g.evn;
+  for (const e of fresh) {
+    switch (e.type) {
+      case 'win': setExpr(e.p, 'happy', 2600); e.cards.forEach(c => flyDest[c.id] = e.p); break;
+      case 'take': setExpr(e.p, 'sad', 2600); e.cards.forEach(c => flyDest[c.id] = e.p); break;
+      case 'out': setExpr(e.p, 'happy', 4000); break;
+      case 'koira': setExpr(e.p, 'sad', 0); break;
+      case 'war': e.ps.forEach(p => setExpr(p, 'surprised', 1800)); break;
+      case 'nostokoira': setExpr(e.p, 'sad', 3000); break;
+      case 'skip': case 'timeout': setExpr(e.p, 'sad', 1500); break;
+      case 'discard': e.cards.forEach(c => delete flyDest[c.id]); break;
+    }
+  }
+  if (g.phase !== 'over') Object.keys(expr).forEach(p => { if (expr[p].until === Infinity) delete expr[p]; });
+  return fresh;
+}
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function captureRects() {
+  const out = { table: {}, hand: {}, html: {} };
+  if (!$app.classList.contains('game-mode')) return out;
+  $app.querySelectorAll('.table .trick .card[data-id]').forEach(el => { out.table[el.dataset.id] = el.getBoundingClientRect(); out.html[el.dataset.id] = el.outerHTML; });
+  $app.querySelectorAll('#hand .card[data-id]').forEach(el => { out.hand[el.dataset.id] = el.getBoundingClientRect(); });
+  return out;
+}
+function playerAnchor(p, me) {
+  const el = p === me ? (document.getElementById('hand') || $app.querySelector('.mebar')) : $app.querySelector(`.opp[data-p="${p}"] .avatar`) || $app.querySelector(`.opp[data-p="${p}"]`);
+  return el ? el.getBoundingClientRect() : null;
+}
+const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+function animateEvents(fresh, before, me) {
+  if (reduceMotion) return;
+  // 1) pelatut kortit lentävät pelaajalta pöytään
+  for (const e of fresh) {
+    if (e.type !== 'play') continue;
+    let from = null;
+    if (e.risk) { const d = $app.querySelector('.sides .card.back'); from = d && d.getBoundingClientRect(); }
+    e.cards.forEach((c, k) => {
+      const el = $app.querySelector(`.table .trick .card[data-id="${c.id}"]`);
+      if (!el) return;
+      const src = (e.p === me && before.hand[c.id]) || from || playerAnchor(e.p, me);
+      if (!src) return;
+      const to = el.getBoundingClientRect(), a = center(src), b = center(to);
+      const sc = Math.max(0.35, Math.min(1.2, src.width / to.width));
+      el.animate([
+        { transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${sc}) rotate(${e.p === me ? 0 : -12}deg)`, opacity: 0.4 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 420, delay: k * 70, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' });
+    });
+  }
+  // 2) pöydältä poistuneet kortit lentävät nostajalle / voittajalle / kaatokasaan
+  const nowIds = new Set([...$app.querySelectorAll('.table .trick .card[data-id]')].map(el => el.dataset.id));
+  const layer = document.getElementById('flyLayer');
+  let k = 0;
+  for (const id of Object.keys(before.table)) {
+    if (nowIds.has(id)) continue;
+    const r = before.table[id];
+    const p = flyDest[id];
+    delete flyDest[id];
+    let dest;
+    if (p != null) dest = playerAnchor(p, me);
+    else { const d = $app.querySelector('.discard') || $app.querySelector('.table'); dest = d && d.getBoundingClientRect(); if (d && d.classList.contains('table')) dest = { left: dest.right - 80, top: dest.top + 20, width: 60, height: 60 }; }
+    if (!dest) continue;
+    const fly = document.createElement('div');
+    fly.className = 'fly';
+    fly.innerHTML = before.html[id];
+    Object.assign(fly.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    layer.appendChild(fly);
+    const a = center(r), b = center(dest);
+    const anim = fly.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${(b.x - a.x) * 0.5}px, ${(b.y - a.y) * 0.5 - 30}px) scale(.75) rotate(${p != null ? 10 : 30}deg)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${p === me ? 0.8 : 0.35}) rotate(${p != null ? 0 : 60}deg)`, opacity: p != null ? 0.15 : 0.35 },
+    ], { duration: 650, delay: k++ * 60, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    anim.onfinish = () => fly.remove();
+  }
 }
 
 // Vuoron ajastin
@@ -836,6 +1003,14 @@ function pileHTML(n, inline) {
   let h = '';
   for (let k = 0; k < layers; k++) h += `<i style="bottom:${k * step}px"></i>`;
   return `<div class="pile ${inline ? 'inline' : ''}" title="${n} kerättyä korttia" style="height:${base + layers * step}px">${h || '<span class="empty"></span>'}<b>${n}</b></div>`;
+}
+
+// Puhelimella vaakasuora pino: pituus kertoo määrän
+function hpileHTML(n) {
+  const layers = Math.min(14, Math.ceil(n / 2));
+  let h = '';
+  for (let k = 0; k < layers; k++) h += `<i style="left:${k * 2.5}px"></i>`;
+  return ` <span class="hpile" style="width:${layers ? 10 + (layers - 1) * 2.5 : 0}px">${h}</span><b class="hpn">${n}</b>`;
 }
 
 // Kaatuneiden korttien sekava kasa pöydän nurkassa
