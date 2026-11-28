@@ -218,6 +218,24 @@ function p2State(hands, trump) {
   assert.strictEqual(t.trick.plays[t.trick.plays.length - 1].cards.length, 3, '10-J-Q kelpasi');
 }
 
+// --- vaihe 1: kortti nostetaan heti pelaamisen jälkeen
+{
+  const t = G.newGame(['A', 'B', 'C'], { rnd: rng(21) });
+  const p = t.turn, deck0 = t.deck.length;
+  G.apply(t, p, { type: 'play', card: t.players[p].hand[0].id });
+  assert.strictEqual(t.players[p].hand.length, 3, 'käsi täydentyi heti');
+  assert.strictEqual(t.deck.length, deck0 - 1);
+}
+// --- laskuri: nostettu lyönti ei ole pöydällä
+{
+  const t = p2State([['D4', 'C2'], ['D9', 'C3'], ['C4', 'H2']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['D4'] });
+  G.apply(t, 1, { type: 'play', cards: ['D9'] });
+  G.apply(t, 2, { type: 'take' });                  // C nostaa D4 -> pöydällä 1 lyönti
+  assert.strictEqual(t.trick.plays.length, 1);
+  assert.strictEqual(t.discard, 0, 'ei kaatunut');
+}
+
 // --- virheelliset siirrot
 const st = G.newGame(['A', 'B', 'C'], { rnd: rng(3) });
 assert.throws(() => G.apply(st, (st.turn + 1) % 3, { type: 'play', card: 'X1' }), /vuorosi/);

@@ -105,6 +105,7 @@ function p1Action(st, p, a) {
     if (idx < 0) fail('Sinulla ei ole sitä korttia.');
     card = pl.hand.splice(idx, 1)[0];
     log(st, `${pl.name} pelasi ${cardName(card)}`);
+    drawOne(st, p); // uusi kortti käteen heti pelaamisen jälkeen
   } else fail('Tuntematon siirto.');
 
   t.plays.push({ p, cards: [card] });
@@ -139,6 +140,17 @@ function p1Action(st, p, a) {
   st.trick = null;
   refill(st, winner);
   startTrickP1(st, winner);
+}
+
+function drawOne(st, i) {
+  if (!st.deck.length) return;
+  if (st.deck.length === 1) {
+    st.trump = st.deck.pop();
+    st.trumpHolder = i;
+    log(st, `${st.players[i].name} sai pakan viimeisen kortin – se on valttikortti (piilossa).`);
+    return;
+  }
+  st.players[i].hand.push(st.deck.pop());
 }
 
 function refill(st, from) {
@@ -312,8 +324,8 @@ function afterP2(st, p) {
     st.trick = null;
     return finish(st);
   }
-  // Tikki kaatuu vasta, kun lyöntejä on yhtä monta kuin pelaajia (nosto ei kaada tikkiä)
-  if (t.made >= t.need && t.plays.length) {
+  // Tikki kaatuu, kun pöydällä on yhtä monta lyöntiä kuin pelaajia (nostetut eivät ole enää pöydällä)
+  if (t.plays.length >= t.need) {
     const n = t.plays.reduce((s, x) => s + x.cards.length, 0);
     st.discard += n;
     st.trickNo = (st.trickNo || 0) + 1;
