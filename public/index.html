@@ -520,6 +520,7 @@ function rulesHTML(open) {
       <li><b>Valtti:</b> pakan viimeinen kortti. Sen saaja pitää sen piilossa, ja maa paljastuu vaiheen 2 alussa.</li>
       <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ovat uusi käsi. Valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
       <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
+      <li><b>Kakkosen jatkaminen:</b> jos pöydän päällimmäinen kortti on kakkonen, sen voi lyödä jatkamalla suoraa samassa maassa (esim. 2♥ pöydässä → 3♥ 4♥ 5♥).</li>
       <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja tikki jatkuu.</li>
       <li>Tikki kaatuu, kun jokainen on ollut kerran vuorossa. Pöytään jääneet kortit poistuvat pelistä ja viimeksi lyönyt aloittaa seuraavan.</li>
       <li><b>Nostokoira:</b> jos et saanut vaiheessa 1 yhtään korttia, et pääse pois, vaan joudut nostamaan, kun vuorosi tulee.</li>
@@ -622,7 +623,8 @@ function renderGame(conn) {
   const myTurn = g.turn === me && g.phase !== 'over';
   const handIds = new Set(g.hand.map(c => c.id));
   selected = myTurn ? selected.filter(id => handIds.has(id)) : [];
-  if ((g.phase === 'p1' || (g.trick && g.trick.plays.length)) && selected.length > 1) selected = selected.slice(-1);
+  const topIsTwo = g.phase === 'p2' && g.sequences && g.trick && g.trick.plays.length && (() => { const l = g.trick.plays[g.trick.plays.length - 1].cards; return l[l.length - 1].r === 2; })();
+  if ((g.phase === 'p1' || (g.trick && g.trick.plays.length && !topIsTwo)) && selected.length > 1) selected = selected.slice(-1);
 
   const phaseLabel = g.phase === 'p1' ? 'Vaihe 1 · keräys'
     : g.phase === 'p2' ? `Vaihe 2 · valtti ${SUIT[g.trump.s]} ${SUITNAME[g.trump.s]}` : 'Peli päättyi';
@@ -696,8 +698,11 @@ function renderGame(conn) {
       if (g.hand.length === 0) status = 'Kätesi on tyhjä – riskeeraa pakasta.';
     } else if (t && t.plays.length) {
       const last = t.plays[t.plays.length - 1].cards;
-      if (!g.hand.length) status = `Sinulla ei ole kortteja – nosta ${t.plays[0].cards.map(cname).join(' ')}.`;
-      else status = `Lyö ${cname(last[last.length - 1])} yhdellä kortilla – tai nosta ${t.plays[0].cards.map(cname).join(' ')}.`;
+      const takeTxt = (t.take || t.plays[0].cards).map(cname).join(' ');
+      const topC = last[last.length - 1];
+      if (!g.hand.length) status = `Sinulla ei ole kortteja – nosta ${takeTxt}.`;
+      else if (topIsTwo) status = `Lyö ${cname(topC)} tai jatka suoraa ${['3', '4', '5'].map(r => r + SUIT[topC.s]).join(' ')}… – tai nosta ${takeTxt}.`;
+      else status = `Lyö ${cname(topC)} yhdellä kortilla – tai nosta ${takeTxt}.`;
     } else status = 'Sinun vuorosi – aloita tikki' + (g.sequences ? ' (yksi kortti tai kakkosesta alkava suora).' : '.');
   } else status = `Vuorossa: ${esc(turnName)}`;
 
@@ -707,7 +712,7 @@ function renderGame(conn) {
     const canPlay = selected.length > 0;
     actions += `<button id="play" ${canPlay ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
     if (g.phase === 'p1' && g.canRisk) actions += `<button id="risk" class="ghost">🎲 Riskeeraa pakasta</button>`;
-    if (g.phase === 'p2' && t && t.plays.length) actions += `<button id="take" class="danger">Nosta ${t.plays[0].cards.length > 1 ? 'suora' : 'kortti'}</button>`;
+    if (g.phase === 'p2' && t && t.plays.length) actions += `<button id="take" class="danger">Nosta ${(t.take || t.plays[0].cards).length > 1 ? 'suora' : 'kortti'}</button>`;
   }
 
   // Loppunäkymä
@@ -742,7 +747,7 @@ function renderGame(conn) {
   document.getElementById('hand').onclick = e => {
     const el = e.target.closest('.card'); if (!el || !myTurn) return;
     const id = el.dataset.id;
-    const leading = g.phase === 'p2' && g.sequences && !(t && t.plays.length);
+    const leading = g.phase === 'p2' && g.sequences && (!(t && t.plays.length) || topIsTwo);
     if (!leading) selected = selected[0] === id ? [] : [id];
     else selected = selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id];
     render();
