@@ -582,7 +582,7 @@ function showRules() {
 function rulesHTML(open) {
   return `<details class="panel" ${open ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;color:var(--gold)">Säännöt lyhyesti</summary>
     <ul class="rules muted" style="margin-top:12px;line-height:1.5">
-      <li><b>Jako:</b> kaikille 3 korttia, loput pakaksi. Kättä täydennetään kolmeen jokaisen tikin jälkeen niin kauan kuin pakkaa riittää.</li>
+      <li><b>Jako:</b> kaikille 3 korttia, loput pakaksi. Pelattuasi nostat heti uuden kortin pakasta, niin kauan kuin pakkaa riittää.</li>
       <li><b>Vaihe 1 (keräys):</b> jokainen pelaa vuorollaan yhden kortin, maalla ei ole väliä. Isoin vie kaikki tikin kortit (ässä isoin). Kortin voi myös <i>riskeerata</i> suoraan pakasta.</li>
       <li><b>Sota:</b> jos suurin kortti on tasan usealla, he pelaavat uudet kortit ja isoin vie kaiken.</li>
       <li><b>Valtti:</b> pakan viimeinen kortti. Sen saaja pitää sen piilossa, ja maa paljastuu vaiheen 2 alussa.</li>
@@ -590,7 +590,7 @@ function rulesHTML(open) {
       <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
       <li><b>Suoran jatkaminen:</b> jos pöydässä on kakkosesta alkava suora (myös pelkkä kakkonen), sitä saa jatkaa samasta maasta niin pitkälle kuin kortteja riittää (esim. 2♥ 3♥ pöydässä → 4♥ 5♥ 6♥). Nostaja nostaa koko suoran.</li>
       <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja seuraava lyö pöydän päällimmäistä korttia. Jos pöytä tyhjenee, seuraava aloittaa uuden tikin.</li>
-      <li><b>Kaato:</b> tikki kaatuu, kun lyöntejä on yhtä monta kuin pelaajia. Nosto ei ole lyönti eikä kaada tikkiä, vaan vuoro jatkuu. Pöytään jääneet kortit poistuvat pelistä, ja kaatanut aloittaa uuden tikin.</li>
+      <li><b>Kaato:</b> tikki kaatuu, kun pöydällä on yhtä monta lyöntiä kuin pelaajia. Nostettu lyönti lähtee pöydältä, eikä nosto kaada tikkiä, vaan vuoro jatkuu. Pöytään jääneet kortit poistuvat pelistä, ja kaatanut aloittaa uuden tikin.</li>
       <li><b>Nostokoira:</b> jos et saanut vaiheessa 1 yhtään korttia, et pääse pois, vaan joudut nostamaan, kun vuorosi tulee.</li>
       <li>Korteista eroon päässeet saavat sijat järjestyksessä. <b>Viimeinen on koira.</b></li>
       <li><b>Aikaraja:</b> jos vuoro ei valmistu ajassa (vetäjä valitsee aulassa), peli tekee siirron puolestasi.</li>
@@ -745,7 +745,7 @@ function renderGame(conn) {
     trick = `<div class="trickrow">${roundsHTML([...t.rounds, t.plays])}</div>`;
   } else if (t && g.phase === 'p2' && t.plays.length) {
     trick = `<div class="trickrow">${t.plays.map((x, k) => playHTML(x, k === t.plays.length - 1)).join('')}</div>
-      <div class="caption">Lyöntejä ${t.made ?? t.actions}/${t.need}</div>`;
+      <div class="caption">Lyöntejä ${t.plays.length}/${t.need}</div>`;
   } else if (lastVisible(g)) {
     const L = g.lastTrick;
     if (L.kind === 'discard') {
