@@ -211,7 +211,14 @@
   .game-mode .play .who { font-size: clamp(15px, 2.1vh, 21px); max-width: 160px; }
   .game-mode .caption { font-size: clamp(16px, 2.3vh, 23px); }
   .game-mode .warlabel { font-size: clamp(20px, 3vh, 30px); }
-  .statusrow { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; min-height: 54px; }
+  .statusrow { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .statusline { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 1.4em; max-width: 100%; }
+  .game-mode .actions { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(620px, 100%); }
+  .game-mode .actions button { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 8px; padding-right: 8px; }
+  .game-mode .actions .slot-hidden { visibility: hidden; pointer-events: none; }
+  .game-mode .actions #take { justify-self: end; }
+  .game-mode .actions button.cont { background: linear-gradient(#5fd38a, #2fa860); color: #06301a; }
+  .game-mode .actions button small { font-size: .75em; opacity: .85; }
   .game-mode .status { margin: 0; font-size: clamp(20px, 3.2vh, 34px); min-height: 0; }
   .game-mode .actions { margin: 0; }
   .game-mode .actions button { font-size: clamp(18px, 2.5vh, 24px); }
@@ -244,7 +251,7 @@
   @keyframes headbob { 0%, 100% { transform: none; } 30% { transform: rotate(-2deg) translateY(-1%); } 62% { transform: rotate(2deg); } }
 
   /* ajastin */
-  .timer { font-size: clamp(18px, 2.6vh, 26px); font-weight: 800; padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
+  .timer { white-space: nowrap; flex: none; font-size: clamp(18px, 2.6vh, 26px); font-weight: 800; padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
   .timer.urgent { background: var(--danger); color: #fff; animation: blink .5s infinite; }
   @keyframes blink { 50% { opacity: .35; } }
   select { font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.35); color: var(--ink); border: 2px solid rgba(255,255,255,.2); }
@@ -252,6 +259,14 @@
   a.btn { display: inline-block; text-decoration: none; border-radius: 12px; padding: 13px 22px; font-size: 20px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
   a.btn.wa { background: #25d366; color: #06301a; }
   a.btn.wa:hover { filter: brightness(1.06); }
+
+  /* chattikuplat puhelimella */
+  #chatToasts { position: fixed; left: 10px; right: 86px; bottom: 16px; z-index: 14; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+  .ctoast { max-width: 100%; background: rgba(28,17,9,.9); border: 1px solid rgba(255,159,28,.45); border-radius: 16px 16px 16px 4px; padding: 8px 13px;
+    font-size: 16px; line-height: 1.3; box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: ctin .3s ease-out; transition: opacity .6s ease, transform .6s ease; word-wrap: break-word; }
+  .ctoast b { color: var(--gold2); }
+  .ctoast.out { opacity: 0; transform: translateY(10px); }
+  @keyframes ctin { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
 
   /* kerätyt pinot ja kaatokasa */
   .opp { display: flex; align-items: flex-end; gap: 12px; }
@@ -340,14 +355,24 @@
     :root { --cw: clamp(46px, min(10.5vh, 15vw), 84px); }
     .game-mode .topbar { margin-right: 104px; }
     .home .logo { height: 26vh; }
-    .wrap.game-mode { padding-bottom: 80px; }
+    .wrap.game-mode { padding-bottom: 10px; }
     .game-mode .table { flex-direction: row; min-height: 170px; gap: 10px; padding: 10px; }
     .game-mode .side { flex-direction: column; min-width: 56px; font-size: 13px; }
     .game-mode .bigsuit { font-size: 40px; width: 56px; height: 56px; }
     .game-mode .opp { flex: 1 1 30%; padding: 5px 8px; }
     .game-mode .opp .name { font-size: 17px; } .game-mode .opp .stats { font-size: 14px; }
     .game-mode .status { font-size: 19px; text-align: center; }
-    .statusrow { gap: 8px; }
+    .statusrow { gap: 6px; }
+    .statusline { min-height: 2.5em; }
+    .game-mode .status { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 17px !important; line-height: 1.25; }
+    .game-mode .actions { gap: 8px; }
+    .game-mode .actions button { font-size: 15px !important; padding: 11px 4px; }
+    .game-mode .actions button small { display: none; }
+    .game-mode .hand { margin-right: 58px; }
+    .game-mode .mebar { margin-right: 58px; }
+    .timer { font-size: 16px !important; padding: 3px 9px; }
+    #chatBtn { width: 54px; height: 54px; font-size: 24px; right: 10px; bottom: 12px; }
+    #chatToasts { right: 72px; }
   }
 </style>
 </head>
@@ -358,6 +383,7 @@
   <button id="musicBtn" title="Musiikki päävalikossa">🎵</button>
   <button id="sfxBtn" title="Ääniefektit">🔊</button>
 </div>
+<div id="chatToasts"></div>
 <div id="chatRoot" class="hidden">
   <button id="chatBtn" title="Chatti">💬</button>
   <div id="chatPanel" class="hidden">
@@ -707,12 +733,21 @@ function renderGame(conn) {
   } else status = `Vuorossa: ${esc(turnName)}`;
 
   // Toiminnot
+  // Napit kiinteillä paikoilla: [Pelaa] [Riskeeraa / Jatka suoraa] [Nosta] – piilotettu nappi pitää paikkansa
+  let contRun = null;
+  if (myTurn && topIsTwo) {
+    const l = t.plays[t.plays.length - 1].cards, top2 = l[l.length - 1], run = [];
+    for (let r = 3; ; r++) { const c = g.hand.find(x => x.s === top2.s && x.r === r); if (!c) break; run.push(c); }
+    if (run.length >= 2) contRun = run;
+  }
+  const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
   let actions = '';
-  if (myTurn) {
-    const canPlay = selected.length > 0;
-    actions += `<button id="play" ${canPlay ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
-    if (g.phase === 'p1' && g.canRisk) actions += `<button id="risk" class="ghost">🎲 Riskeeraa pakasta</button>`;
-    if (g.phase === 'p2' && t && t.plays.length) actions += `<button id="take" class="danger">Nosta ${(t.take || t.plays[0].cards).length > 1 ? 'suora' : 'kortti'}</button>`;
+  if (g.phase !== 'over') {
+    actions += `<button id="play" ${myTurn && selected.length ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
+    if (g.phase === 'p1') actions += slot(myTurn && g.canRisk, `<button id="risk" class="ghost">🎲 Riskeeraa</button>`);
+    else actions += slot(!!contRun, `<button id="cont" class="cont">Jatka suoraa${contRun ? ` <small>${cname(contRun[0])}–${cname(contRun[contRun.length - 1])}</small>` : ''}</button>`);
+    const takeN = t && t.plays.length ? (t.take || t.plays[0].cards).length : 0;
+    actions += g.phase === 'p2' ? slot(myTurn && takeN > 0, `<button id="take" class="danger">Nosta ${takeN > 1 ? 'suora' : 'kortti'}</button>`) : '<span></span>';
   }
 
   // Loppunäkymä
@@ -735,7 +770,7 @@ function renderGame(conn) {
       <button class="ghost small" id="showRules">Säännöt</button></div>
     <div class="opps">${oppHTML}</div>
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
-    <div class="statusrow"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span><div class="actions">${actions}</div></div>
+    <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
     <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
     <div class="mebar">${g.phase === 'p1' ? pileHTML(P[me].won, true) : ''}<b>${esc(P[me].name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${P[me].won} kerätty` : ''}</span>
       ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>
@@ -760,6 +795,7 @@ function renderGame(conn) {
   on('play', doPlay);
   on('risk', () => move({ type: 'risk' }));
   on('take', () => move({ type: 'take' }));
+  on('cont', () => { if (contRun) move({ type: 'play', cards: contRun.map(c => c.id) }); });
   on('again', () => api('start'));
   on('lobby', () => api('toLobby'));
   on('showRules', showRules);
@@ -828,7 +864,7 @@ function fitGame(hand) {
     wrap.style.setProperty('--cw', Math.round(cw) + 'px');
     layoutHand(hand);
     const over = wrap.scrollHeight > wrap.clientHeight + 1 || (table && table.scrollHeight > table.clientHeight + 1);
-    if (!over || cw <= 40) break;
+    if (!over || cw <= (innerWidth <= 600 ? 32 : 40)) break;
     cw *= 0.92;
   }
 }
@@ -1053,6 +1089,16 @@ function setTab(t) {
 }
 document.getElementById('tabChat').onclick = () => setTab('chat');
 document.getElementById('tabLog').onclick = () => setTab('log');
+// Puhelimella muiden viestit näkyvät hetken ruudun alareunassa
+function showChatToast(m) {
+  const box = document.getElementById('chatToasts');
+  const el = document.createElement('div');
+  el.className = 'ctoast';
+  el.innerHTML = `<b>${esc(m.name)}:</b> ${esc(m.text)}`;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 700); }, 4500);
+}
 function updateChat() {
   document.body.classList.toggle('inroom', !!data);
   if (!data) { chatRoot.classList.add('hidden'); return; }
@@ -1081,6 +1127,7 @@ function updateChat() {
         const t = new Date(m.t).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
         div.innerHTML = `<b>${esc(m.name)}:</b> ${esc(m.text)}<span class="t">${t}</span>`;
         chatMsgs.appendChild(div);
+        if (!initial && m.name !== myName && !chatOpen && !dockMQ.matches) showChatToast(m);
         chatRenderedId = Math.max(chatRenderedId, m.id || 0);
       }
       if (!initial) {
