@@ -286,6 +286,16 @@
   .hpile { position: relative; display: inline-block; height: 14px; vertical-align: -2px; margin-left: 6px; }
   .hpile i { position: absolute; top: 0; width: 10px; height: 14px; border-radius: 2px; background: repeating-linear-gradient(45deg, var(--red) 0 2px, #fff 2px 3px); border: 1.5px solid #fff; }
   .hpn { font-size: 12px; margin-left: 3px; color: var(--ink); }
+  .resigned { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .75; }
+  .rx { color: #ff5a4f; font-weight: 900; margin-right: 4px; text-decoration: none; display: inline-block; }
+  .flashban { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 30; background: rgba(28,17,9,.95);
+    border: 3px solid var(--gold); border-radius: 18px; padding: 18px 28px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    animation: fbin .35s ease-out, fbblink .6s ease-in-out .35s 3; transition: opacity .6s, transform .6s; pointer-events: none; max-width: 90vw; }
+  .flashban .t { font-size: clamp(22px, 4vh, 34px); font-weight: 800; color: var(--gold); }
+  .flashban .s { font-size: 17px; color: var(--muted); margin-top: 4px; }
+  .flashban.out { opacity: 0; transform: translate(-50%, -60%); }
+  @keyframes fbin { from { opacity: 0; transform: translate(-50%, -50%) scale(.7); } }
+  @keyframes fbblink { 50% { border-color: #ff5a4f; } }
   /* lentävät kortit */
   #flyLayer { position: fixed; inset: 0; pointer-events: none; z-index: 13; }
   .fly { position: fixed; }
@@ -586,13 +596,16 @@ function rulesHTML(open) {
       <li><b>Vaihe 1 (keräys):</b> jokainen pelaa vuorollaan yhden kortin, maalla ei ole väliä. Isoin vie kaikki tikin kortit (ässä isoin). Kortin voi myös <i>riskeerata</i> suoraan pakasta.</li>
       <li><b>Sota:</b> jos suurin kortti on tasan usealla, he pelaavat uudet kortit ja isoin vie kaiken.</li>
       <li><b>Valtti:</b> pakan viimeinen kortti. Sen saaja pitää sen piilossa, ja maa paljastuu vaiheen 2 alussa.</li>
-      <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ovat uusi käsi. Valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
+      <li><b>Vaihe 1 päättyy</b> heti, kun jonkun kortit loppuvat. Pöydällä olevat kortit (myös sodassa) palautuvat omistajilleen.</li>
+      <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ja kädessä olleet kortit ovat uusi käsi. Valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
       <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
       <li><b>Suoran jatkaminen:</b> jos pöydässä on kakkosesta alkava suora (myös pelkkä kakkonen), sitä saa jatkaa samasta maasta niin pitkälle kuin kortteja riittää (esim. 2♥ 3♥ pöydässä → 4♥ 5♥ 6♥). Nostaja nostaa koko suoran.</li>
       <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja seuraava lyö pöydän päällimmäistä korttia. Jos pöytä tyhjenee, seuraava aloittaa uuden tikin.</li>
       <li><b>Kaato:</b> tikki kaatuu, kun pöydällä on yhtä monta lyöntiä kuin pelaajia. Nostettu lyönti lähtee pöydältä, eikä nosto kaada tikkiä, vaan vuoro jatkuu. Pöytään jääneet kortit poistuvat pelistä, ja kaatanut aloittaa uuden tikin.</li>
       <li><b>Nostokoira:</b> jos et saanut vaiheessa 1 yhtään korttia, et pääse pois, vaan joudut nostamaan, kun vuorosi tulee.</li>
       <li>Korteista eroon päässeet saavat sijat järjestyksessä. <b>Viimeinen on koira.</b></li>
+      <li><b>Automaattinen nosto:</b> jos et voi lyödä pöydän korttia, nosto tehdään puolestasi.</li>
+      <li><b>Luovutus:</b> 🏳️-napista voit luovuttaa, jolloin tietokone pelaa loppupelin puolestasi.</li>
       <li><b>Aikaraja:</b> jos vuoro ei valmistu ajassa (vetäjä valitsee aulassa), peli tekee siirron puolestasi.</li>
     </ul></details>`;
 }
@@ -693,7 +706,7 @@ function renderGame(conn) {
   const phone = innerWidth <= 600;
   const fresh = takeNewEvents(g);
   const P = g.players;
-  const myTurn = g.turn === me && g.phase !== 'over';
+  const myTurn = g.turn === me && g.phase !== 'over' && !R.seats[me].resigned;
   const handIds = new Set(g.hand.map(c => c.id));
   selected = myTurn ? selected.filter(id => handIds.has(id)) : [];
   const chain = g.phase === 'p2' && g.trick && g.trick.chain;   // pöydässä kakkosesta alkava suora
@@ -713,12 +726,13 @@ function renderGame(conn) {
     if (p.out && p.place) badges.push(`<span class="badge">sija ${p.place}</span>`);
     if (g.loser === i) badges.push('<span class="badge red">KOIRA 🐕</span>');
     if (g.trumpHolder === i && g.phase === 'p1') badges.push('<span class="badge" title="Sai pakan viimeisen kortin">valttikortti</span>');
-    if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
+    if (seat.resigned) badges.push('<span class="badge">luovutti</span>');
+    else if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
     else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
-    const hostBtn = R.host && !seat.origBot && (!seat.connected || seat.bot) && g.phase !== 'over'
+    const hostBtn = R.host && !seat.origBot && !seat.resigned && (!seat.connected || seat.bot) && g.phase !== 'over'
       ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
     return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
-      <div class="name">${esc(phone ? p.name.replace(' 🤖', '') : p.name)}</div>
+      <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}</div>
       <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}${g.phase === 'p1' && !phone ? ` · ${p.won} kerätty` : ''}${g.phase === 'p1' && phone ? hpileHTML(p.won) : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}</div>
       ${g.phase === 'p1' && !phone ? pileHTML(p.won) : ''}</div>`;
@@ -765,6 +779,7 @@ function renderGame(conn) {
   let status = '';
   const turnName = g.turn != null ? P[g.turn].name : '';
   if (g.phase === 'over') status = '';
+  else if (R.seats[me].resigned) status = 'Luovutit – tietokone pelaa puolestasi.';
   else if (P[me].out) status = `Pääsit pois – sija ${P[me].place}! Odotetaan muita… (vuorossa ${esc(turnName)})`;
   else if (myTurn) {
     if (g.phase === 'p1') {
@@ -774,7 +789,8 @@ function renderGame(conn) {
       const last = t.plays[t.plays.length - 1].cards;
       const takeTxt = (t.take || t.plays[0].cards).map(cname).join(' ');
       const topC = last[last.length - 1];
-      if (!g.hand.length) status = `Sinulla ei ole kortteja – nosta ${takeTxt}.`;
+      if (g.mustTake) status = `Et voi lyödä – nostetaan ${takeTxt} automaattisesti…`;
+      else if (!g.hand.length) status = `Sinulla ei ole kortteja – nosta ${takeTxt}.`;
       else if (topIsTwo) status = `Lyö ${cname(topC)} tai jatka suoraa ${[1, 2].map(k => cname({ r: chain.r + k, s: chain.s })).filter(x => !x.startsWith('undefined')).join(' ')}… – tai nosta ${takeTxt}.`;
       else status = `Lyö ${cname(topC)} yhdellä kortilla – tai nosta ${takeTxt}.`;
     } else status = 'Sinun vuorosi – aloita tikki' + (g.sequences ? ' (yksi kortti tai kakkosesta alkava suora).' : '.');
@@ -791,7 +807,7 @@ function renderGame(conn) {
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
   let actions = '';
   if (g.phase !== 'over') {
-    actions += `<button id="play" ${myTurn && selected.length ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
+    actions += `<button id="play" ${myTurn && selected.length && !g.mustTake ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
     if (g.phase === 'p1') actions += slot(myTurn && g.canRisk, `<button id="risk" class="ghost">🎲 Riskeeraa</button>`);
     else actions += slot(!!contRun, `<button id="cont" class="cont">Jatka suoraa${contRun ? ` <small>${cname(contRun[0])}–${cname(contRun[contRun.length - 1])}</small>` : ''}</button>`);
     const takeN = t && t.plays.length ? (t.take || t.plays[0].cards).length : 0;
@@ -815,12 +831,13 @@ function renderGame(conn) {
 
   $app.innerHTML = `${conn}
     <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phone ? phaseShort : phaseLabel}</span><span class="roomcode muted">${phone ? '' : 'Huone '}${R.code}</span>
-      <button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button><span class="grow"></span></div>
+      <button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button>
+      ${g.phase !== 'over' && !R.seats[me].resigned && !P[me].out ? `<button class="ghost small rulesbtn" id="resignBtn" title="Luovuta">${phone ? '🏳️' : '🏳️ Luovuta'}</button>` : ''}<span class="grow"></span></div>
     <div class="opps">${oppHTML}</div>
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
     <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
     <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
-    <div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(P[me].won, true) : ''}<b>${esc(P[me].name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${P[me].won} kerätty` : ''}</span>
+    <div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(P[me].won, true) : ''}<b class="${R.seats[me].resigned ? 'resigned' : ''}">${R.seats[me].resigned ? '<span class="rx">✕</span>' : ''}${esc(P[me].name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${P[me].won} kerätty` : ''}</span>
       ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>
     ${over}`;
   fitGame(g.hand);
@@ -848,6 +865,7 @@ function renderGame(conn) {
   on('again', () => api('start'));
   on('lobby', () => api('toLobby'));
   on('showRules', showRules);
+  on('resignBtn', () => { if (confirm('Luovutetaanko? Tietokone pelaa loppupelin puolestasi.')) api('resign'); });
   $app.querySelectorAll('[data-botify]').forEach(b => b.onclick = () => api('botify', { seat: Number(b.dataset.botify) }));
 }
 
@@ -886,6 +904,16 @@ function showFacePicker() {
   document.body.appendChild(o);
 }
 
+// Iso välähtävä ilmoitus ruudun keskellä
+function flashBanner(title, sub) {
+  const el = document.createElement('div');
+  el.className = 'flashban';
+  el.innerHTML = `<div class="t">${esc(title)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}`;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3300);
+}
+
 // ================= pelitapahtumat -> ilmeet ja animaatiot =================
 let lastEvn = null;
 const flyDest = {}; // kortti -> pelaaja, jolle se lentää pöydältä poistuessaan
@@ -903,6 +931,8 @@ function takeNewEvents(g) {
       case 'nostokoira': setExpr(e.p, 'sad', 3000); break;
       case 'skip': case 'timeout': setExpr(e.p, 'sad', 1500); break;
       case 'discard': e.cards.forEach(c => delete flyDest[c.id]); break;
+      case 'return': e.items.forEach(x => flyDest[x.card.id] = x.p); break;
+      case 'resign': setExpr(e.p, 'sad', 3000); flashBanner(`🏳️ ${data.room.seats[e.p] ? data.room.seats[e.p].name : 'Pelaaja'} luovutti`, 'tietokone jatkaa hänen puolestaan'); break;
     }
   }
   if (g.phase !== 'over') Object.keys(expr).forEach(p => { if (expr[p].until === Infinity) delete expr[p]; });
