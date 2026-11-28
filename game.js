@@ -26,6 +26,13 @@ function shuffle(a, rnd = Math.random) {
 class GameError extends Error {}
 function fail(msg) { throw new GameError(msg); }
 
+// Rakenteinen tapahtumasyöte animaatioita ja ilmeitä varten
+function ev(st, e) {
+  st.evn = (st.evn || 0) + 1;
+  (st.events || (st.events = [])).push({ ...e, n: st.evn });
+  if (st.events.length > 40) st.events.shift();
+}
+
 function log(st, msg) {
   st.seq = (st.seq || 0) + 1;
   st.log.push(msg);
@@ -102,6 +109,7 @@ function p1Action(st, p, a) {
 
   t.plays.push({ p, cards: [card] });
   t.pot.push(card);
+  ev(st, { type: 'play', p, cards: [card], risk: a.type === 'risk' });
   if (t.plays.length < t.order.length) { st.turn = t.order[t.plays.length]; return; }
 
   // Kaikki pelanneet: ratkaise
@@ -116,6 +124,7 @@ function p1Action(st, p, a) {
       t.order = cont;
       st.turn = cont[0];
       log(st, `Sota! ${cont.map(i => st.players[i].name).join(' ja ')} pelaavat uudestaan.`);
+      ev(st, { type: 'war', ps: cont });
       return;
     }
     winner = cont.length ? cont[0] : tied[0];
@@ -126,6 +135,7 @@ function p1Action(st, p, a) {
   st.trickNo = (st.trickNo || 0) + 1;
   st.lastTrick = { phase: 1, kind: 'won', who: winner, rounds: t.rounds, no: st.trickNo };
   log(st, `${st.players[winner].name} voitti tikin (${t.pot.length} korttia).`);
+  ev(st, { type: 'win', p: winner, cards: t.pot.slice() });
   st.trick = null;
   refill(st, winner);
   startTrickP1(st, winner);
@@ -158,6 +168,8 @@ function toPhase2(st) {
     // Ilman kortteja jäänyt ei pääse pois, vaan on "nostokoira" ja joutuu nostamaan
     if (p.hand.length === 0) log(st, `${p.name} ei saanut yhtään korttia – nostokoira! Joutuu nostamaan.`);
   });
+  ev(st, { type: 'phase2' });
+  st.players.forEach((p, i) => { if (p.hand.length === 0) ev(st, { type: 'nostokoira', p: i }); });
   const lead = st.players[st.trumpHolder].out ? nextActive(st, st.trumpHolder) : st.trumpHolder;
   startTrickP2(st, lead);
 }
@@ -228,6 +240,7 @@ function p2Action(st, p, a) {
     pl.hand.push(...taken);
     t.actions++;
     log(st, `${pl.name} ei lyönyt ja nosti ${cardsName(taken)}`);
+    ev(st, { type: 'take', p, cards: taken });
     return afterP2(st, p);
   }
   if (a.type !== 'play') fail('Tuntematon siirto.');
@@ -252,10 +265,12 @@ function p2Action(st, p, a) {
   t.plays.push(cont ? { p, cards, cont: true } : { p, cards });
   t.actions++;
   log(st, `${pl.name} ${t.plays.length === 1 ? 'aloitti' : cont ? 'jatkoi suoraa' : 'löi'} ${cardsName(cards)}`);
+  ev(st, { type: 'play', p, cards });
   if (pl.hand.length === 0) {
     pl.out = true;
     st.placements.push(p);
     log(st, `${pl.name} pääsi korteista eroon! Sija ${st.placements.length}.`);
+    ev(st, { type: 'out', p, place: st.placements.length });
   }
   return afterP2(st, p);
 }
@@ -270,6 +285,7 @@ function afterP2(st, p) {
     if (st.players[cur].hand.length === 0 && t.plays.length === 0) {
       t.actions++;
       log(st, `${st.players[cur].name} ohittaa (ei kortteja).`);
+      ev(st, { type: 'skip', p: cur });
       done = t.actions >= t.need;
       continue;
     }
@@ -281,6 +297,7 @@ function afterP2(st, p) {
   st.trickNo = (st.trickNo || 0) + 1;
   const lastPlayer = t.plays.length ? t.plays[t.plays.length - 1].p : null;
   st.lastTrick = n ? { phase: 2, kind: 'discard', who: lastPlayer, plays: t.plays, no: st.trickNo } : null;
+  if (n) ev(st, { type: 'discard', p: lastPlayer, cards: t.plays.flatMap(x => x.cards) });
   st.trick = null;
   if (activeCount(st) <= 1) return finish(st);
   if (lastPlayer != null) {
@@ -299,6 +316,7 @@ function finish(st) {
   if (left >= 0) {
     st.placements.push(left);
     log(st, `Peli päättyi. ${st.players[left].name} on KOIRA! 🐕`);
+    ev(st, { type: 'koira', p: left });
   }
 }
 
@@ -345,6 +363,8 @@ function view(st, me) {
     canRisk: st.phase === 'p1' && st.deck.length >= 2,
     log: st.log.slice(-40),
     logSeq: st.seq || 0,
+    events: (st.events || []).slice(-30),
+    evn: st.evn || 0,
   };
 }
 
@@ -400,6 +420,7 @@ function botAction(st, p) {
 // Aikaraja ylittyi: peli tekee siirron pelaajan puolesta
 function autoMove(st, p) {
   log(st, `⏰ ${st.players[p].name}: aika loppui – peli valitsi siirron.`);
+  ev(st, { type: 'timeout', p });
   return apply(st, p, botAction(st, p));
 }
 

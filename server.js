@@ -27,6 +27,14 @@ function code() {
 }
 const token = () => crypto.randomBytes(16).toString('hex');
 const BOT_NAMES = ['Minni', 'Nita', 'Lucky', 'Tara', 'Duffe'];
+// Naamat: ihmiset valitsevat itse, botit ovat koiria
+const HUMAN_AVATARS = ['mies', 'nainen', 'nuorimies', 'nuorinainen', 'vaari', 'mummo'];
+const BOT_AVATAR = { Minni: 'minni', Nita: 'nita', Lucky: 'lucky', Tara: 'tara', Duffe: 'duffe' };
+function pickAvatar(r, wanted) {
+  if (HUMAN_AVATARS.includes(wanted)) return wanted;
+  const used = new Set(r.seats.map(s => s.avatar));
+  return HUMAN_AVATARS.find(a => !used.has(a)) || HUMAN_AVATARS[r.seats.length % HUMAN_AVATARS.length];
+}
 
 function cleanName(s) {
   return String(s || '').replace(/[<>]/g, '').trim().slice(0, 16);
@@ -63,7 +71,7 @@ function roomView(r, me) {
       host: isHost(r, me),
       sequences: r.sequences,
       status: r.game ? 'game' : 'lobby',
-      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, connected: s.bot || connected.has(i), host: isHost(r, i) })),
+      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, connected: s.bot || connected.has(i), host: isHost(r, i) })),
       scores: r.scores,
       turnLimit: r.turnLimit,
       lanBase: lanBase(),
@@ -156,7 +164,7 @@ function handle(body) {
     if (!name) throw new G.GameError('Anna nimi.');
     const r = createRoom();
     const tok = token();
-    r.seats.push({ name, token: tok, bot: false });
+    r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar) });
     return { room: r.code, token: tok };
   }
   const r = rooms.get(String(body.room || '').toUpperCase());
@@ -172,7 +180,7 @@ function handle(body) {
     if (r.seats.length >= 6) throw new G.GameError('Huone on täynnä (6 pelaajaa).');
     if (r.seats.some(s => s.name.toLowerCase() === name.toLowerCase())) throw new G.GameError('Nimi on jo käytössä tässä huoneessa.');
     const tok = token();
-    r.seats.push({ name, token: tok, bot: false });
+    r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar) });
     broadcast(r);
     return { room: r.code, token: tok };
   }
@@ -188,8 +196,9 @@ function handle(body) {
       needHost(); needLobby();
       if (r.seats.length >= 6) throw new G.GameError('Huone on täynnä.');
       const used = new Set(r.seats.map(s => s.name));
-      const name = (BOT_NAMES.find(n => !used.has(n + ' 🤖')) || 'Botti' + r.seats.length) + ' 🤖';
-      r.seats.push({ name, token: token(), bot: true, origBot: true });
+      const base = BOT_NAMES.find(n => !used.has(n + ' 🤖')) || 'Botti' + r.seats.length;
+      const name = base + ' 🤖';
+      r.seats.push({ name, token: token(), bot: true, origBot: true, avatar: BOT_AVATAR[base] || 'duffe' });
       r.game = null;
       break;
     }
@@ -206,6 +215,11 @@ function handle(body) {
       r.seats.splice(me, 1);
       r.game = null;
       if (!r.seats.some(s => !s.bot)) rooms.delete(r.code);
+      break;
+    }
+    case 'avatar': {
+      if (!HUMAN_AVATARS.includes(body.avatar)) throw new G.GameError('Tuntematon naama.');
+      r.seats[me].avatar = body.avatar;
       break;
     }
     case 'sequences':
