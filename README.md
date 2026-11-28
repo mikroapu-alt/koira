@@ -51,8 +51,8 @@ Huomioita:
 - **Vaihe 2:** vaiheessa 1 voitetut kortit ovat uusi käsi, ja valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla, jota saa käyttää aina. Valtti lyödään isommalla valtilla.
 - **Suorat** (valinnainen): tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.
 - Pöydän kakkosen voi lyödä jatkamalla suoraa samassa maassa (esim. 2♥ pöydässä → 3♥ 4♥ 5♥). Silloin nostaja nostaa koko suoran kakkosesta alkaen.
-- Jos pelaaja ei lyö, hän nostaa tikin ensimmäisen kortin, tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja tikki jatkuu seuraavalla.
-- Tikki kaatuu, kun jokainen on ollut kerran vuorossa. Pöytään jääneet kortit poistuvat pelistä (kaato), ja viimeksi lyönyt aloittaa seuraavan tikin.
+- Jos pelaaja ei lyö, hän nostaa tikin ensimmäisen kortin, tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään, ja seuraava lyö pöydän päällimmäistä korttia.
+- Tikki kaatuu, kun lyöntejä on yhtä monta kuin pelaajia. Nosto ei ole lyönti eikä kaada tikkiä. Pöytään jääneet kortit poistuvat pelistä (kaato), ja kaatanut aloittaa seuraavan tikin. Jos nostot tyhjentävät pöydän, seuraava aloittaa uuden tikin.
 - Nostokoira: jos pelaaja ei saanut vaiheessa 1 yhtään korttia, hän ei pääse pois, vaan joutuu nostamaan vuorollaan.
 - Korteista eroon päässeet saavat sijat järjestyksessä, ja viimeinen on koira. Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0.
 

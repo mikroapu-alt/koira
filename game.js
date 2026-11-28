@@ -226,7 +226,8 @@ function startTrickP2(st, from) {
   let lead = st.players[from].out ? nextActive(st, from) : from;
   // Tyhjäkätinen nostokoira ei voi aloittaa – vuoro siirtyy seuraavalle, jolla on kortteja
   for (let k = 0; k < st.n && st.players[lead].hand.length === 0; k++) lead = nextActive(st, lead);
-  st.trick = { need: activeCount(st), plays: [], actions: 0 };
+  // made = tehdyt lyönnit (nostot eivät ole lyöntejä)
+  st.trick = { need: activeCount(st), plays: [], actions: 0, made: 0 };
   st.turn = lead;
 }
 
@@ -264,6 +265,7 @@ function p2Action(st, p, a) {
   pl.hand = pl.hand.filter(c => !ids.includes(c.id));
   t.plays.push(cont ? { p, cards, cont: true } : { p, cards });
   t.actions++;
+  t.made++;
   log(st, `${pl.name} ${t.plays.length === 1 ? 'aloitti' : cont ? 'jatkoi suoraa' : 'löi'} ${cardsName(cards)}`);
   ev(st, { type: 'play', p, cards });
   if (pl.hand.length === 0) {
@@ -277,35 +279,30 @@ function p2Action(st, p, a) {
 
 function afterP2(st, p) {
   const t = st.trick;
-  // Jos nosto tyhjensi pöydän, tikki päättyy heti ja nostajan jälkeinen aloittaa uuden tikin
-  let done = activeCount(st) <= 1 || t.actions >= t.need || t.plays.length === 0;
-  let cur = p;
-  while (!done) {
-    cur = nextActive(st, cur);
-    // Tyhjäkätinen ei voi tehdä mitään tyhjän pöydän edessä: vuoro ohitetaan
-    if (st.players[cur].hand.length === 0 && t.plays.length === 0) {
-      t.actions++;
-      log(st, `${st.players[cur].name} ohittaa (ei kortteja).`);
-      ev(st, { type: 'skip', p: cur });
-      done = t.actions >= t.need;
-      continue;
-    }
-    st.turn = cur; return;
+  if (activeCount(st) <= 1) {
+    st.discard += t.plays.reduce((s, x) => s + x.cards.length, 0);
+    st.trick = null;
+    return finish(st);
   }
-  // Kaato: pöydälle jääneet kortit pois pelistä
-  const n = t.plays.reduce((s, x) => s + x.cards.length, 0);
-  st.discard += n;
-  st.trickNo = (st.trickNo || 0) + 1;
-  const lastPlayer = t.plays.length ? t.plays[t.plays.length - 1].p : null;
-  st.lastTrick = n ? { phase: 2, kind: 'discard', who: lastPlayer, plays: t.plays, no: st.trickNo } : null;
-  if (n) ev(st, { type: 'discard', p: lastPlayer, cards: t.plays.flatMap(x => x.cards) });
-  st.trick = null;
-  if (activeCount(st) <= 1) return finish(st);
-  if (lastPlayer != null) {
-    log(st, `Kaato! ${st.players[lastPlayer].name} aloittaa seuraavan.`);
-    return startTrickP2(st, lastPlayer);
+  // Tikki kaatuu vasta, kun lyöntejä on yhtä monta kuin pelaajia (nosto ei kaada tikkiä)
+  if (t.made >= t.need && t.plays.length) {
+    const n = t.plays.reduce((s, x) => s + x.cards.length, 0);
+    st.discard += n;
+    st.trickNo = (st.trickNo || 0) + 1;
+    st.lastTrick = { phase: 2, kind: 'discard', who: p, plays: t.plays, no: st.trickNo };
+    ev(st, { type: 'discard', p, cards: t.plays.flatMap(x => x.cards) });
+    st.trick = null;
+    // Kaatanut aloittaa uuden tikin
+    log(st, `Kaato! ${st.players[p].name} aloittaa seuraavan.`);
+    return startTrickP2(st, p);
   }
-  return startTrickP2(st, nextActive(st, p));
+  // Nostot tyhjensivät pöydän: ei kaadettavaa, seuraava aloittaa uuden tikin
+  if (t.plays.length === 0) {
+    st.trick = null;
+    return startTrickP2(st, nextActive(st, p));
+  }
+  let cur = nextActive(st, p);
+  st.turn = cur;
 }
 
 function finish(st) {
@@ -356,7 +353,7 @@ function view(st, me) {
     trumpHolder: st.trump ? st.trumpHolder : null,
     trick: st.trick ? (st.phase === 'p1'
       ? { rounds: st.trick.rounds, plays: st.trick.plays, war: st.trick.rounds.length > 0 }
-      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions, take: takePreview(st.trick) }) : null,
+      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions, made: st.trick.made, take: takePreview(st.trick) }) : null,
     discard: st.discard,
     lastTrick: st.lastTrick,
     placements: st.placements,

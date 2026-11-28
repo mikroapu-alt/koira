@@ -69,7 +69,7 @@ function p2State(hands, trump) {
   const t = G.newGame(hands.map((_, i) => 'P' + i), { rnd: rng(9) });
   t.phase = 'p2'; t.trump = C(trump); t.trumpHolder = 0; t.deck = [];
   hands.forEach((h, i) => { t.players[i].hand = h.map(C); t.players[i].won = []; });
-  t.trick = { need: hands.length, plays: [], actions: 0 }; t.turn = 0;
+  t.trick = { need: hands.length, plays: [], actions: 0, made: 0 }; t.turn = 0;
   return t;
 }
 {
@@ -81,9 +81,10 @@ function p2State(hands, trump) {
   G.apply(t, 1, { type: 'play', cards: ['H5'] });
   G.apply(t, 2, { type: 'take' });
   assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4'], 'nosti suoran');
-  assert.strictEqual(t.trick.plays.length, 0, 'uusi tikki alkoi');
-  assert.strictEqual(t.discard, 1, 'H5 kaatui');
-  assert.strictEqual(t.turn, 1, 'viimeksi lyönyt aloittaa');
+  // nosto ei kaada tikkiä: H5 jää pöytään ja vuoro jatkuu A:lle
+  assert.strictEqual(t.trick.plays.length, 1, 'H5 jäi pöytään');
+  assert.strictEqual(t.discard, 0, 'mitään ei kaatunut');
+  assert.strictEqual(t.turn, 0, 'vuoro jatkuu nostajan jälkeiselle');
 }
 {
   // Yksittäinen kortti: nostetaan vain ensimmäinen kortti, tikki jatkuu
@@ -150,6 +151,32 @@ function p2State(hands, trump) {
   assert.strictEqual(t.trick.plays.length, 1, 'C:n kortti jää pöytään');
   assert.strictEqual(t.turn, 0, 'A vastaa C:n korttiin');
   assert.strictEqual(t.discard, 0, 'mitään ei kaatunut');
+}
+
+// --- tikki kaatuu vasta, kun lyöntejä on yhtä monta kuin pelaajia; kaatanut aloittaa
+{
+  const t = p2State([['D4', 'C2'], ['D9', 'C3'], ['C4', 'H2'], ['DJ'.replace('J', '11'), 'C5']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['D4'] });   // lyönti 1
+  G.apply(t, 1, { type: 'play', cards: ['D9'] });   // lyönti 2
+  G.apply(t, 2, { type: 'take' });                  // C nostaa D4, ei kaada
+  assert.strictEqual(t.turn, 3);
+  G.apply(t, 3, { type: 'play', cards: ['D11'] });  // lyönti 3
+  assert.strictEqual(t.turn, 0, 'kierros jatkuu A:lle');
+  assert.strictEqual(t.discard, 0);
+  G.apply(t, 0, { type: 'take' });                  // A nostaa D9
+  assert.strictEqual(t.turn, 1);
+  G.apply(t, 1, { type: 'take' });                  // B nostaa DJ -> pöytä tyhjä -> uusi tikki C:ltä
+  assert.strictEqual(t.trick.made, 0, 'uusi tikki');
+  assert.strictEqual(t.turn, 2);
+}
+{
+  // 3 pelaajaa: 3 lyöntiä -> kaato, kaatanut aloittaa
+  const t = p2State([['H3', 'C2'], ['H6', 'C3'], ['H9', 'C4']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['H3'] });
+  G.apply(t, 1, { type: 'play', cards: ['H6'] });
+  G.apply(t, 2, { type: 'play', cards: ['H9'] });
+  assert.strictEqual(t.discard, 3, 'kaato');
+  assert.strictEqual(t.turn, 2, 'kaatanut aloittaa');
 }
 
 // --- virheelliset siirrot
