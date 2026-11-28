@@ -50,7 +50,7 @@ Huomioita:
 - **Valtti:** pakan viimeisen kortin saaja pitää sen piilossa, ja kortti kuuluu hänen voitettuihin kortteihinsa.
 - **Vaihe 2:** vaiheessa 1 voitetut kortit ovat uusi käsi, ja valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla, jota saa käyttää aina. Valtti lyödään isommalla valtilla.
 - **Suorat** (valinnainen): tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.
-- Pöydän kakkosen voi lyödä jatkamalla suoraa samassa maassa (esim. 2♥ pöydässä → 3♥ 4♥ 5♥). Silloin nostaja nostaa koko suoran kakkosesta alkaen.
+- Pöydässä olevaa kakkosesta alkavaa suoraa (myös pelkkää kakkosta) saa jatkaa samasta maasta niin pitkälle kuin kortteja riittää, esim. 2♥ 3♥ → 4♥ 5♥ 6♥ tai 2–6 → 7–9. Silloin nostaja nostaa koko suoran kakkosesta alkaen.
 - Jos pelaaja ei lyö, hän nostaa tikin ensimmäisen kortin, tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään, ja seuraava lyö pöydän päällimmäistä korttia.
 - Tikki kaatuu, kun lyöntejä on yhtä monta kuin pelaajia. Nosto ei ole lyönti eikä kaada tikkiä. Pöytään jääneet kortit poistuvat pelistä (kaato), ja kaatanut aloittaa seuraavan tikin. Jos nostot tyhjentävät pöydän, seuraava aloittaa uuden tikin.
 - Nostokoira: jos pelaaja ei saanut vaiheessa 1 yhtään korttia, hän ei pääse pois, vaan joutuu nostamaan vuorollaan.

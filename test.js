@@ -50,7 +50,8 @@ for (let n = 3; n <= 6; n++) {
       if (st.phase === 'p2' && a.type === 'play' && a.cards.length > 1) runs++;
       if (st.phase === 'p2' && a.type === 'play' && st.trick.plays.length && a.cards.length > 1) {
         const lp = st.trick.plays[st.trick.plays.length - 1].cards;
-        assert.strictEqual(lp[lp.length - 1].r, 2, 'useampi kortti vain kakkosen päälle');
+        const mine = a.cards.map(id => Number(id.slice(1))).sort((x, y) => x - y);
+        assert.strictEqual(mine[0], lp[lp.length - 1].r + 1, 'jatkosuora alkaa seuraavasta kortista');
       }
       if (a.type === 'take') takes++;
       G.apply(st, p, a);
@@ -77,14 +78,13 @@ function p2State(hands, trump) {
   const t = p2State([['H2', 'H3', 'H4', 'D9'], ['H5', 'H6', 'C2'], ['D2', 'C3']], 'S5');
   assert.throws(() => G.apply(t, 0, { type: 'play', cards: ['H3', 'H4'] }), /kakkosesta/);
   G.apply(t, 0, { type: 'play', cards: ['H2', 'H3', 'H4'] });
-  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H5', 'H6'] }), /kakkosta/);
-  G.apply(t, 1, { type: 'play', cards: ['H5'] });
+  G.apply(t, 1, { type: 'play', cards: ['H5', 'H6'] });   // jatkaa suoraa 2–4 -> 5–6
   G.apply(t, 2, { type: 'take' });
-  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4'], 'nosti suoran');
-  // nosto ei kaada tikkiä: H5 jää pöytään ja vuoro jatkuu A:lle
-  assert.strictEqual(t.trick.plays.length, 1, 'H5 jäi pöytään');
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4', 'H5', 'H6'], 'nosti koko suoran 2–6');
+  // pöytä tyhjeni nostossa: mitään ei kaatunut, nostajan jälkeinen aloittaa uuden tikin
+  assert.strictEqual(t.trick.plays.length, 0);
   assert.strictEqual(t.discard, 0, 'mitään ei kaatunut');
-  assert.strictEqual(t.turn, 0, 'vuoro jatkuu nostajan jälkeiselle');
+  assert.strictEqual(t.turn, 0);
 }
 {
   // Yksittäinen kortti: nostetaan vain ensimmäinen kortti, tikki jatkuu
@@ -124,20 +124,20 @@ function p2State(hands, trump) {
 {
   const t = p2State([['H2', 'C9'], ['H3', 'H4', 'H5', 'D7'], ['D2', 'C3'], ['S9', 'C4']], 'S5');
   G.apply(t, 0, { type: 'play', cards: ['H2'] });
-  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H4', 'H5'] }), /kolmosesta/);
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H4', 'H5'] }), /seuraavasta/);
   G.apply(t, 1, { type: 'play', cards: ['H3', 'H4', 'H5'] });
   assert.strictEqual(t.trick.plays.length, 2);
   G.apply(t, 2, { type: 'take' });
   assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4', 'H5'], 'nosti koko suoran kakkosesta');
-  assert(G.canContinueRun([C('D3'), C('D4')], C('D2')));
-  assert(!G.canContinueRun([C('D3'), C('D4')], C('D5')), 'vain kakkosta saa jatkaa');
-  assert(!G.canContinueRun([C('H3'), C('H4')], C('D2')), 'saman maan suora');
+  assert(G.canContinueRun([C('D3'), C('D4')], { r: 2, s: 'D' }));
+  assert(!G.canContinueRun([C('D3'), C('D4')], null), 'vain kakkosesta alkavaa saa jatkaa');
+  assert(!G.canContinueRun([C('H3'), C('H4')], { r: 2, s: 'D' }), 'saman maan suora');
 }
 {
   // Ei-kakkosta ei voi lyödä usealla kortilla
   const t = p2State([['H6', 'C9'], ['H7', 'H8', 'D7'], ['D2']], 'S5');
   G.apply(t, 0, { type: 'play', cards: ['H6'] });
-  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H7', 'H8'] }), /kakkosta/);
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H7', 'H8'] }), /kakkosesta alkavaa/);
 }
 
 // --- nosto tyhjentää pöydän: uusi tikki alkaa, eikä seuraavan aloitus kaadu heti
@@ -177,6 +177,45 @@ function p2State(hands, trump) {
   G.apply(t, 2, { type: 'play', cards: ['H9'] });
   assert.strictEqual(t.discard, 3, 'kaato');
   assert.strictEqual(t.turn, 2, 'kaatanut aloittaa');
+}
+
+// --- pöydässä 2–3: saa jatkaa 4-5-6; nostaja nostaa koko suoran 2–6
+{
+  const t = p2State([['H2', 'H3', 'C9'], ['H4', 'H5', 'H6', 'D7'], ['D2', 'C3'], ['S9', 'C4']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['H2', 'H3'] });
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H5', 'H6'] }), /seuraavasta/);
+  G.apply(t, 1, { type: 'play', cards: ['H4', 'H5', 'H6'] });
+  G.apply(t, 2, { type: 'take' });
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4', 'H5', 'H6'], 'nosti koko suoran 2–6');
+}
+{
+  // 2–6 pöydässä -> 7-8-9 käy
+  const t = p2State([['H2', 'H3', 'H4', 'H5', 'H6', 'C9'], ['H7', 'H8', 'H9', 'D7'], ['D2', 'C3']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['H2', 'H3', 'H4', 'H5', 'H6'] });
+  G.apply(t, 1, { type: 'play', cards: ['H7', 'H8', 'H9'] });
+  assert.strictEqual(t.trick.plays.length, 2);
+}
+
+// --- pöydässä 5–6–7 ilman kakkosta: ei saa jatkaa suoralla, vain yksittäinen 8
+{
+  const t = p2State([['H5', 'C2'], ['H6', 'C3'], ['H7', 'C4'], ['H8', 'H9', 'H10', 'C5']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['H5'] });
+  G.apply(t, 1, { type: 'play', cards: ['H6'] });
+  G.apply(t, 2, { type: 'play', cards: ['H7'] });
+  assert.throws(() => G.apply(t, 3, { type: 'play', cards: ['H8', 'H9', 'H10'] }), /kakkosesta alkavaa/);
+  G.apply(t, 3, { type: 'play', cards: ['H8'] });
+}
+{
+  // 2, 3, 4…9 lyöty yksitellen -> 10-J-Q saa jatkaa
+  const t = p2State([['H2', 'H5', 'H8', 'C2'], ['H3', 'H6', 'H9', 'C3'], ['H4', 'H7', 'C4'], ['H10', 'H11', 'H12', 'C5']], 'S5');
+  t.trick.need = 99; // ei kaadeta välissä
+  for (const [p, id] of [[0, 'H2'], [1, 'H3'], [2, 'H4'], [3, null], [0, 'H5'], [1, 'H6'], [2, 'H7'], [3, null], [0, 'H8'], [1, 'H9']]) {
+    if (id) G.apply(t, p, { type: 'play', cards: [id] });
+    else { t.turn = (p + 1) % 4; }
+  }
+  t.turn = 3;
+  G.apply(t, 3, { type: 'play', cards: ['H10', 'H11', 'H12'] });
+  assert.strictEqual(t.trick.plays[t.trick.plays.length - 1].cards.length, 3, '10-J-Q kelpasi');
 }
 
 // --- virheelliset siirrot

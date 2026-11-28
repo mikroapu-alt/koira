@@ -193,18 +193,45 @@ function beatsCard(c, top, trumpSuit) {
   if (c.s === trumpSuit) return true; // valttia saa käyttää aina
   return c.s === top.s && c.r > top.r;
 }
-// Jatkaako `cards` pöydän kakkosta suoralla 3, 4, 5…?
-function canContinueRun(cards, top) {
-  if (!top || top.r !== 2 || cards.length < 2) return false;
-  if (!cards.every(c => c.s === top.s)) return false;
-  const rs = cards.map(c => c.r).sort((a, b) => a - b);
-  return rs.every((r, k) => r === k + 3);
+// Onko pöydässä kakkosesta alkava suora (samaa maata, katkeamaton)? Palauttaa sen ylimmän kortin.
+function chainTop(t) {
+  const pl = t.plays;
+  if (!pl.length) return null;
+  const last = pl[pl.length - 1].cards;
+  const s = last[0].s, topR = Math.max(...last.map(c => c.r));
+  let expect = topR;
+  for (let i = pl.length - 1; i >= 0; i--) {
+    const cs = pl[i].cards;
+    if (!cs.every(c => c.s === s)) return null;
+    const rs = cs.map(c => c.r).sort((a, b) => a - b);
+    if (rs[rs.length - 1] !== expect || !rs.every((r, k) => k === 0 || r === rs[k - 1] + 1)) return null;
+    expect = rs[0] - 1;
+    if (expect === 1) return { r: topR, s };
+  }
+  return null;
 }
-// Nostettavat kortit: ensimmäinen kortti – tai koko suora, jos tikki alkoi kakkosesta alkavalla suoralla
+// Jatkaako `cards` pöydän kakkosesta alkavaa suoraa (esim. pöydässä 2–3 -> 4 5 6)?
+function canContinueRun(cards, chain) {
+  if (!chain || cards.length < 2) return false;
+  if (!cards.every(c => c.s === chain.s)) return false;
+  const rs = cards.map(c => c.r).sort((a, b) => a - b);
+  return rs.every((r, k) => r === chain.r + 1 + k);
+}
+// Nostettavat kortit: ensimmäinen kortti – tai koko kakkosesta alkava suora
 function takeCards(t) {
   const first = t.plays.shift();
   const out = first.cards.slice();
-  if (first.cards.length === 1 && first.cards[0].r === 2 && t.plays[0] && t.plays[0].cont) out.push(...t.plays.shift().cards);
+  const rs = first.cards.map(c => c.r).sort((a, b) => a - b);
+  if (rs[0] === 2) {
+    let top = rs[rs.length - 1];
+    const s = first.cards[0].s;
+    while (t.plays[0] && t.plays[0].cards.every(c => c.s === s)) {
+      const r2 = t.plays[0].cards.map(c => c.r).sort((a, b) => a - b);
+      if (r2[0] !== top + 1) break;
+      out.push(...t.plays.shift().cards);
+      top = r2[r2.length - 1];
+    }
+  }
   return out;
 }
 // Mitä nosto veisi (käyttöliittymää varten)
@@ -254,8 +281,9 @@ function p2Action(st, p, a) {
   if (t.plays.length > 0) {
     const top = topCard(st);
     if (cards.length > 1) {
-      // Pöydän kakkosta saa jatkaa saman maan suoralla 3-4-5…
-      if (!st.sequences || !canContinueRun(cards, top)) fail('Usealla kortilla voi lyödä vain pöydän kakkosta: saman maan suora kolmosesta alkaen (esim. 2♥ pöydässä → 3♥ 4♥ 5♥).');
+      // Kakkosesta alkavaa suoraa saa jatkaa niin pitkälle kuin kortteja riittää
+      const ch = chainTop(t);
+      if (!st.sequences || !canContinueRun(cards, ch)) fail(ch ? `Jatka suoraa samasta maasta seuraavasta kortista alkaen (${['', '', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][ch.r + 1] || '?'}${SUIT_SYM[ch.s]} …).` : 'Usealla kortilla voi lyödä vain kakkosesta alkavaa suoraa jatkamalla (esim. pöydässä 2♥ 3♥ → 4♥ 5♥ 6♥).');
       cont = true;
     } else if (!beatsCard(cards[0], top, st.trump.s)) fail('Tuo ei lyö pöydän korttia. Lyö isommalla samaa maata tai valtilla – tai nosta.');
   } else if (cards.length > 1) {
@@ -353,7 +381,7 @@ function view(st, me) {
     trumpHolder: st.trump ? st.trumpHolder : null,
     trick: st.trick ? (st.phase === 'p1'
       ? { rounds: st.trick.rounds, plays: st.trick.plays, war: st.trick.rounds.length > 0 }
-      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions, made: st.trick.made, take: takePreview(st.trick) }) : null,
+      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions, made: st.trick.made, take: takePreview(st.trick), chain: st.sequences ? chainTop(st.trick) : null }) : null,
     discard: st.discard,
     lastTrick: st.lastTrick,
     placements: st.placements,
@@ -393,7 +421,15 @@ function botAction(st, p) {
     if (st.sequences) {
       const runs = SUITS.filter(s => s !== T).map(s => runFromTwo(hand, s)).filter(Boolean)
         .sort((a, b) => b.length - a.length);
-      if (runs.length) return { type: 'play', cards: runs[0].map(c => c.id) };
+      // Jos kädessä on muutakin, aloita suoralla vain joskus (estää loputtoman kierron)
+      const inRuns = new Set(runs.flat().map(c => c.id));
+      const others = hand.filter(c => !inRuns.has(c.id));
+      if (runs.length && (!others.length || Math.random() < 0.5)) return { type: 'play', cards: runs[0].map(c => c.id) };
+      if (runs.length) {
+        const pool2 = others.filter(c => c.s !== T).length ? others.filter(c => c.s !== T) : others;
+        const pick2 = pool2.slice().sort((a, b) => a.r - b.r)[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * pool2.length)];
+        return { type: 'play', cards: [pick2.id] };
+      }
     }
     const nonTrump = hand.filter(c => c.s !== T);
     const pool = nonTrump.length ? nonTrump : hand;
@@ -403,9 +439,10 @@ function botAction(st, p) {
     return { type: 'play', cards: [pick.id] };
   }
   const top = topCard(st);
-  if (st.sequences && top.r === 2) {
+  const ch = st.sequences ? chainTop(st.trick) : null;
+  if (ch) {
     const run = [];
-    for (let r = 3; ; r++) { const c = hand.find(x => x.s === top.s && x.r === r); if (!c) break; run.push(c); }
+    for (let r = ch.r + 1; ; r++) { const c = hand.find(x => x.s === ch.s && x.r === r); if (!c) break; run.push(c); }
     if (run.length >= 2) return { type: 'play', cards: run.map(c => c.id) };
   }
   const cands = hand.filter(c => beatsCard(c, top, T));
