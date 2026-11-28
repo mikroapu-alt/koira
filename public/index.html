@@ -304,6 +304,44 @@
   .deckstack i { position: absolute; width: var(--cw); height: calc(var(--cw) * 1.45); border-radius: calc(var(--cw) * .1);
     background: repeating-linear-gradient(45deg, var(--red) 0 4px, #fff 4px 7px); border: calc(var(--cw) * .06) solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.45); }
   .deckstack.empty { height: calc(var(--cw) * 1.45); border: 2px dashed rgba(255,255,255,.2); border-radius: 10px; }
+  /* loppunäytös */
+  .endshow { position: fixed; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 45%, rgba(60,32,12,.92), rgba(10,6,3,.96)); opacity: 0; transition: opacity .4s; overflow: hidden; cursor: pointer; }
+  .endshow.in { opacity: 1; }
+  .endshow.out { opacity: 0; }
+  .es-loser { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); text-align: center; transition: opacity .5s, transform .5s; }
+  .es-face { width: min(22vh, 140px); height: min(22vh, 140px); margin: 0 auto; animation: avsad 1.6s ease-in-out infinite; }
+  .es-face svg, .es-wface svg, .es-dogface svg { width: 100%; height: 100%; display: block; }
+  .es-title { font-size: clamp(24px, 4.5vh, 44px); font-weight: 900; color: var(--gold); margin-top: 10px; text-shadow: 0 3px 10px #000; white-space: nowrap; }
+  .es-cards { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); display: flex; transition: opacity .4s; }
+  .es-card { --cw: clamp(48px, 9vh, 90px); margin-left: calc(var(--cw) * -0.45); transform: rotate(calc((var(--k) - var(--n) / 2) * 6deg)) translateY(calc(var(--k) * 0px)); transition: transform .32s ease-in, opacity .32s ease-in; }
+  .es-card:first-child { margin-left: 0; }
+  .es-card.eaten { transform: translate(var(--dx), var(--dy)) scale(.1) rotate(200deg); opacity: 0; }
+  .es-dog { position: absolute; top: 46%; left: -40vw; width: min(28vh, 180px); transition: left .9s cubic-bezier(.3,1.4,.5,1); }
+  .es-dog.enter { left: calc(50% - min(28vh, 180px) - min(30vw, 260px)); animation: dogbob .35s ease-in-out infinite alternate; }
+  .es-dog.exit { left: 120vw; transition: left 1s ease-in; }
+  .es-dog.chew .es-dogface { animation: chew .25s ease-out; }
+  .es-dogface { width: 100%; aspect-ratio: 1; filter: drop-shadow(0 10px 20px rgba(0,0,0,.6)); }
+  .es-tail { position: absolute; left: -12%; top: 58%; width: 30%; height: 12%; background: #e2b47a; border-radius: 50%; transform-origin: 100% 50%; animation: wag .25s ease-in-out infinite alternate; z-index: -1; }
+  .es-bubble { position: absolute; right: -55%; top: -18%; background: #fff; color: #2b1400; font-weight: 900; font-size: clamp(20px, 3.6vh, 34px); padding: 8px 16px; border-radius: 18px; white-space: nowrap;
+    transform: scale(0); transition: transform .25s cubic-bezier(.3,1.6,.5,1); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  .es-bubble::after { content: ''; position: absolute; left: 14px; bottom: -10px; border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .es-bubble.show { transform: scale(1) rotate(-4deg); }
+  @keyframes dogbob { to { transform: translateY(-8px) rotate(2deg); } }
+  @keyframes chew { 0% { transform: scale(1); } 40% { transform: scale(1.12, .9); } 100% { transform: scale(1); } }
+  @keyframes wag { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
+  .es-win { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.3); opacity: 0; text-align: center; transition: opacity .5s, transform .7s cubic-bezier(.3,1.5,.5,1); }
+  .endshow.winphase .es-win { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .endshow.winphase .es-loser, .endshow.winphase .es-cards { opacity: 0; transform: translateX(-50%) scale(.8); }
+  .es-wface { width: min(30vh, 200px); height: min(30vh, 200px); margin: 0 auto; animation: avjump 1s ease-in-out infinite; }
+  .es-crown { font-size: min(10vh, 70px); line-height: 1; animation: crown 1s ease-in-out infinite; }
+  .es-wtitle { font-size: clamp(28px, 5.5vh, 54px); font-weight: 900; color: var(--gold2); text-shadow: 0 4px 14px #000; margin-top: 10px; white-space: nowrap; animation: glow 1.2s ease-in-out infinite; }
+  @keyframes crown { 50% { transform: translateY(-8px) rotate(-6deg); } }
+  @keyframes glow { 50% { color: #fff; transform: scale(1.04); } }
+  .es-confetti { position: absolute; inset: 0; pointer-events: none; }
+  .es-confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation-name: fall; animation-timing-function: cubic-bezier(.3,.6,.6,1); animation-fill-mode: forwards; }
+  @keyframes fall { to { transform: translate(var(--sx), 110vh) rotate(var(--rot)); } }
+  .es-skip { position: absolute; right: 18px; bottom: 16px; color: var(--muted); font-size: 16px; }
+
   /* lentävät kortit */
   #flyLayer { position: fixed; inset: 0; pointer-events: none; z-index: 13; }
   .fly { position: fixed; }
@@ -843,7 +881,7 @@ function renderGame(conn) {
 
   // Loppunäkymä
   let over = '';
-  if (g.phase === 'over') {
+  if (g.phase === 'over' && Date.now() >= endingUntil) {
     over = `<div class="overlay"><div class="panel summary">
       <h2>Peli päättyi</h2>
       ${g.placements.map((p, k) => `<div class="placement ${p === g.loser ? 'koira' : ''}"><span style="width:28px">${p === g.loser ? '🐕' : k + 1 + '.'}</span>${avatarHTML(p, 'sum', false, p === g.loser ? 'sad' : k === 0 ? 'happy' : 'neutral')}
@@ -934,6 +972,71 @@ function showFacePicker() {
   document.body.appendChild(o);
 }
 
+// ================= loppunäytös: Minni syö koiran kortit, voittajalle fanfaari =================
+let endingUntil = 0;
+function playEnding(g, loser) {
+  if (reduceMotion || document.getElementById('endShow')) return;
+  const seats = data.room.seats, me = data.room.you;
+  const winner = g.placements[0];
+  const L = g.players[loser] || {}, W = g.players[winner] || {};
+  const n = Math.max(1, Math.min(10, L.hand || 0));
+  const showFaces = loser === me ? g.hand : (g.hands ? g.hands[loser] : null);
+  let cards = '';
+  for (let k = 0; k < n; k++) cards += `<div class="es-card" style="--k:${k};--n:${n}">${showFaces && showFaces[k] ? cardHTML(showFaces[k]) : cardHTML(null)}</div>`;
+  const el = document.createElement('div');
+  el.id = 'endShow';
+  el.className = 'endshow';
+  el.innerHTML = `
+    <div class="es-loser"><div class="es-face">${faceSVG((seats[loser] || {}).avatar || 'mies', 'sad')}</div><div class="es-title">🐕 ${esc(L.name || '')} on koira!</div></div>
+    <div class="es-cards">${cards}</div>
+    <div class="es-dog"><div class="es-dogface">${faceSVG('minni', 'happy')}</div><div class="es-tail"></div><div class="es-bubble">HAU! HAU!</div></div>
+    <div class="es-win"><div class="es-crown">👑</div><div class="es-wface">${faceSVG((seats[winner] || {}).avatar || 'mies', 'happy')}</div>
+      <div class="es-wtitle">🏆 ${esc(W.name || '')} voitti!</div></div>
+    <div class="es-confetti"></div>
+    <div class="es-skip">Ohita ›</div>`;
+  document.body.appendChild(el);
+  const timers = [];
+  const at = (ms, f) => timers.push(setTimeout(f, ms));
+  const finish = () => {
+    timers.forEach(clearTimeout);
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 500);
+    endingUntil = 0;
+    if (data) render();
+  };
+  el.onclick = finish;
+  const dog = el.querySelector('.es-dog'), bubble = el.querySelector('.es-bubble');
+  at(50, () => el.classList.add('in'));
+  at(600, () => dog.classList.add('enter'));
+  at(1500, () => { bubble.classList.add('show'); play('bark'); setTimeout(() => play('bark'), 280); });
+  const eatStart = 2400, step = 300;
+  [...el.querySelectorAll('.es-card')].forEach((c, k) => at(eatStart + k * step, () => {
+    const d = el.querySelector('.es-dogface').getBoundingClientRect(), r = c.getBoundingClientRect();
+    c.style.setProperty('--dx', (d.left + d.width * 0.55 - (r.left + r.width / 2)) + 'px');
+    c.style.setProperty('--dy', (d.top + d.height * 0.7 - (r.top + r.height / 2)) + 'px');
+    c.classList.add('eaten');
+    dog.classList.remove('chew'); void dog.offsetWidth; dog.classList.add('chew');
+    play('chomp');
+    if (k === 0) bubble.classList.remove('show');
+  }));
+  const afterEat = eatStart + n * step + 300;
+  at(afterEat, () => { bubble.textContent = 'Nam!'; bubble.classList.add('show'); });
+  at(afterEat + 700, () => { dog.classList.add('exit'); bubble.classList.remove('show'); });
+  at(afterEat + 1300, () => {
+    el.classList.add('winphase');
+    play('fanfare');
+    const conf = el.querySelector('.es-confetti');
+    const cols = ['#ff9f1c', '#ffc23d', '#d42a2a', '#3aa66b', '#2f6fb3', '#c2417a', '#fff'];
+    let h = '';
+    for (let k = 0; k < 80; k++) {
+      h += `<i style="left:${Math.random() * 100}%;background:${cols[k % cols.length]};animation-delay:${(Math.random() * 0.8).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;--rot:${Math.round(Math.random() * 720 - 360)}deg;--sx:${Math.round(Math.random() * 120 - 60)}px"></i>`;
+    }
+    conf.innerHTML = h;
+  });
+  at(afterEat + 5200, finish);
+  endingUntil = Date.now() + afterEat + 5400;
+}
+
 // Iso välähtävä ilmoitus ruudun keskellä
 function flashBanner(title, sub) {
   const el = document.createElement('div');
@@ -956,7 +1059,7 @@ function takeNewEvents(g) {
       case 'win': setExpr(e.p, 'happy', 2600); e.cards.forEach(c => flyDest[c.id] = e.p); break;
       case 'take': setExpr(e.p, 'sad', 2600); e.cards.forEach(c => flyDest[c.id] = e.p); break;
       case 'out': setExpr(e.p, 'happy', 4000); break;
-      case 'koira': setExpr(e.p, 'sad', 0); break;
+      case 'koira': setExpr(e.p, 'sad', 0); if (!reduceMotion) endingUntil = Date.now() + 9000; setTimeout(() => { if (data && data.game) playEnding(data.game, e.p); }, 350); break;
       case 'war': e.ps.forEach(p => setExpr(p, 'surprised', 1800)); break;
       case 'nostokoira': setExpr(e.p, 'sad', 3000); break;
       case 'skip': case 'timeout': setExpr(e.p, 'sad', 1500); break;
@@ -1251,6 +1354,13 @@ const sfx = {
     tone(260, 0.16, { type: 'square', vol: 0.12, slide: 0.5, delay, attack: 0.01 });
     noise(0.1, { vol: 0.25, freq: 700, delay });
   },
+  chomp: () => { noise(0.12, { vol: 0.45, freq: 500, type: 'lowpass' }); tone(140, 0.12, { type: 'square', vol: 0.12, slide: 0.6 }); noise(0.06, { vol: 0.25, freq: 2500, delay: 0.08 }); },
+  fanfare: () => {
+    const N = [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.32], [659, 0.82, 0.14], [784, 0.98, 0.7]];
+    N.forEach(([f, d, l]) => { tone(f, l, { type: 'sawtooth', vol: 0.11, delay: d, attack: 0.02 }); tone(f / 2, l, { type: 'triangle', vol: 0.12, delay: d }); });
+    [1047, 1319].forEach((f, i) => tone(f, 0.8, { type: 'triangle', vol: 0.08, delay: 1.0 + i * 0.02 }));
+    for (let i = 0; i < 6; i++) noise(0.06, { vol: 0.18, freq: 300, delay: i * 0.08 });
+  },
   koira: () => { sfx.bark(0); sfx.bark(0.28); [392, 349, 311, 262].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.14, delay: 0.7 + i * 0.22 })); },
   chat: () => { tone(1200, 0.07, { vol: 0.12 }); tone(1600, 0.09, { vol: 0.1, delay: 0.06 }); },
   pop: () => tone(700, 0.08, { vol: 0.15, slide: 1.6 }),
@@ -1286,7 +1396,7 @@ function playEvents() {
   const fresh = n > 0 ? g.log.slice(-n) : [];
   lastSeq = g.logSeq;
   const has = re => fresh.some(m => re.test(m));
-  if (has(/KOIRA/)) play('koira');
+  if (has(/KOIRA/)) { if (reduceMotion) play('koira'); }
   else if (has(/pääsi (korteista|heti)/)) play('out');
   else if (has(/Vaihe 2 alkaa/)) play('phase2');
   else if (has(/Sota!/)) play('war');
