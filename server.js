@@ -402,6 +402,20 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size });
+    if (req.method === 'GET' && url.pathname === '/api/rooms') {
+      // Julkinen lista huoneista, joissa on joku paikalla
+      const list = [...rooms.values()].filter(r => r.clients.size > 0 && r.seats.some(s => !s.origBot)).map(r => {
+        const g = r.game, playing = !!(g && g.phase !== 'over');
+        const host = r.seats.find(s => !s.origBot);
+        return {
+          code: r.code, host: host ? host.name : '', players: r.seats.map(s => ({ name: s.name, bot: !!s.origBot, avatar: s.avatar })),
+          state: playing ? 'playing' : (g ? 'over' : 'lobby'), phase: playing ? g.phase : null,
+          spectators: (r.spectators || []).length, full: r.seats.length >= 6, touched: r.touched,
+        };
+      }).sort((a, b) => (a.state === 'playing') - (b.state === 'playing') || b.touched - a.touched).slice(0, 30);
+      res.setHeader('Cache-Control', 'no-store');
+      return json(res, 200, { rooms: list.map(({ touched, ...x }) => x) });
+    }
     if (req.method === 'GET' && url.pathname === '/api/check') {
       const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
       const ok = r && (seatOf(r, url.searchParams.get('token')) >= 0 || !!specOf(r, url.searchParams.get('token')));
