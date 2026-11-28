@@ -589,8 +589,8 @@ function rulesHTML(open) {
       <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ovat uusi käsi. Valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
       <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
       <li><b>Kakkosen jatkaminen:</b> jos pöydän päällimmäinen kortti on kakkonen, sen voi lyödä jatkamalla suoraa samassa maassa (esim. 2♥ pöydässä → 3♥ 4♥ 5♥).</li>
-      <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja tikki jatkuu.</li>
-      <li>Tikki kaatuu, kun jokainen on ollut kerran vuorossa. Pöytään jääneet kortit poistuvat pelistä ja viimeksi lyönyt aloittaa seuraavan.</li>
+      <li><b>Jos et pysty tai halua lyödä,</b> nostat tikin ensimmäisen kortin – tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään ja seuraava lyö pöydän päällimmäistä korttia. Jos pöytä tyhjenee, seuraava aloittaa uuden tikin.</li>
+      <li><b>Kaato:</b> tikki kaatuu, kun lyöntejä on yhtä monta kuin pelaajia. Nosto ei ole lyönti eikä kaada tikkiä, vaan vuoro jatkuu. Pöytään jääneet kortit poistuvat pelistä, ja kaatanut aloittaa uuden tikin.</li>
       <li><b>Nostokoira:</b> jos et saanut vaiheessa 1 yhtään korttia, et pääse pois, vaan joudut nostamaan, kun vuorosi tulee.</li>
       <li>Korteista eroon päässeet saavat sijat järjestyksessä. <b>Viimeinen on koira.</b></li>
       <li><b>Aikaraja:</b> jos vuoro ei valmistu ajassa (vetäjä valitsee aulassa), peli tekee siirron puolestasi.</li>
@@ -744,7 +744,7 @@ function renderGame(conn) {
     trick = `<div class="trickrow">${roundsHTML([...t.rounds, t.plays])}</div>`;
   } else if (t && g.phase === 'p2' && t.plays.length) {
     trick = `<div class="trickrow">${t.plays.map((x, k) => playHTML(x, k === t.plays.length - 1)).join('')}</div>
-      <div class="caption">Vuoroja ${t.actions}/${t.need}</div>`;
+      <div class="caption">Lyöntejä ${t.made ?? t.actions}/${t.need}</div>`;
   } else if (lastVisible(g)) {
     const L = g.lastTrick;
     if (L.kind === 'discard') {
