@@ -71,7 +71,7 @@ function roomView(r, me) {
       host: isHost(r, me),
       sequences: r.sequences,
       status: r.game ? 'game' : 'lobby',
-      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, connected: s.bot || connected.has(i), host: isHost(r, i) })),
+      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, connected: s.bot || connected.has(i), host: isHost(r, i) })),
       scores: r.scores,
       turnLimit: r.turnLimit,
       lanBase: lanBase(),
@@ -86,6 +86,7 @@ function roomView(r, me) {
 function broadcast(r) {
   r.touched = Date.now();
   scheduleTurnTimer(r);
+  scheduleAutoTake(r);
   for (const c of r.clients) {
     const seat = seatOf(r, c.token);
     if (seat < 0) { c.res.end(); r.clients.delete(c); continue; }
@@ -108,6 +109,8 @@ function recordScores(r) {
 }
 
 function startGame(r) {
+  // luovuttaneet palaavat pelaajiksi uuteen peliin
+  r.seats.forEach(s => { if (s.resigned) { s.resigned = false; s.bot = false; } });
   r.dealer = (r.dealer + 1) % r.seats.length;
   r.game = G.newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer });
   r.scored = false;
@@ -137,6 +140,22 @@ function scheduleTurnTimer(r) {
     afterMove(r);
     broadcast(r);
   }, ms);
+}
+
+// Ihmispelaaja ei voi lyödä: nosto tehdään automaattisesti hetken päästä
+function scheduleAutoTake(r) {
+  const g = r.game;
+  const t = g && g.phase === 'p2' ? g.turn : null;
+  const key = t != null && r.seats[t] && !r.seats[t].bot && !G.canBeat(g, t) ? `${g.seq}:${t}` : null;
+  if (key === r.autoKey) return;
+  clearTimeout(r.autoTimer); r.autoKey = key;
+  if (!key) return;
+  r.autoTimer = setTimeout(() => {
+    if (r.autoKey !== key || !r.game || r.game.turn !== t) return;
+    try { G.autoTake(r.game, t); } catch (e) { console.error('autonosto:', e); return; }
+    afterMove(r);
+    broadcast(r);
+  }, 1400);
 }
 
 function scheduleBot(r) {
@@ -260,6 +279,15 @@ function handle(body) {
       r.chatSeq++;
       r.chat.push({ id: r.chatSeq, name: s.name, text, t: now });
       if (r.chat.length > 200) r.chat.shift();
+      break;
+    }
+    case 'resign': {
+      const g = r.game;
+      if (!g || g.phase === 'over') throw new G.GameError('Peli ei ole käynnissä.');
+      const s = r.seats[me];
+      if (s.resigned || g.players[me].out) throw new G.GameError('Et voi luovuttaa nyt.');
+      s.resigned = true; s.bot = true;
+      G.resign(g, me);
       break;
     }
     case 'move':

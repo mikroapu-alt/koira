@@ -48,6 +48,7 @@ Huomioita:
 - **Vaihe 1:** jokainen pelaa yhden kortin, ja maalla ei ole väliä. Isoin kortti vie tikin (ässä on isoin). Kortin voi myös riskeerata suoraan pakasta.
 - **Sota:** jos suurin arvo on tasan usealla, nämä pelaajat pelaavat uudet kortit ja isoin vie kaiken. Jos sotaan osallistuvan käsi on tyhjä, hän riskeeraa pakasta.
 - **Valtti:** pakan viimeisen kortin saaja pitää sen piilossa, ja kortti kuuluu hänen voitettuihin kortteihinsa.
+- **Vaihe 1 päättyy** heti, kun jonkun kortit loppuvat. Pöydällä olevat kortit (myös sodassa) palautuvat omistajilleen, ja kakkosvaiheen käteen tulevat kerätyt kortit sekä kädessä olleet kortit.
 - **Vaihe 2:** vaiheessa 1 voitetut kortit ovat uusi käsi, ja valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla, jota saa käyttää aina. Valtti lyödään isommalla valtilla.
 - **Suorat** (valinnainen): tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.
 - Pöydässä olevaa kakkosesta alkavaa suoraa (myös pelkkää kakkosta) saa jatkaa samasta maasta niin pitkälle kuin kortteja riittää, esim. 2♥ 3♥ → 4♥ 5♥ 6♥ tai 2–6 → 7–9. Silloin nostaja nostaa koko suoran kakkosesta alkaen.
@@ -55,5 +56,7 @@ Huomioita:
 - Tikki kaatuu, kun pöydällä on yhtä monta lyöntiä kuin pelaajia. Nostettu lyönti lähtee pöydältä, eikä nosto kaada tikkiä. Pöytään jääneet kortit poistuvat pelistä (kaato), ja kaatanut aloittaa seuraavan tikin. Jos nostot tyhjentävät pöydän, seuraava aloittaa uuden tikin.
 - Nostokoira: jos pelaaja ei saanut vaiheessa 1 yhtään korttia, hän ei pääse pois, vaan joutuu nostamaan vuorollaan.
 - Korteista eroon päässeet saavat sijat järjestyksessä, ja viimeinen on koira. Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0.
+
+Jos pelaaja ei voi lyödä, nosto tehdään automaattisesti. 🏳️-napista voi luovuttaa, jolloin tietokone pelaa loppupelin.
 
 Säännöt ovat tiedostossa `game.js`, jos haluat muuttaa jotain.

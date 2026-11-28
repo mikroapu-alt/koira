@@ -236,6 +236,30 @@ function p2State(hands, trump) {
   assert.strictEqual(t.discard, 0, 'ei kaatunut');
 }
 
+// --- vaihe 1 päättyy heti, kun jonkun kortit loppuvat; pöydän kortit palautuvat omistajille
+{
+  const t = G.newGame(['A', 'B', 'C'], { rnd: rng(33) });
+  t.deck = []; t.trump = C('S5'); t.trumpHolder = 1;
+  t.players[0].hand = [C('H9')]; t.players[1].hand = [C('D4'), C('C7')]; t.players[2].hand = [C('H3'), C('D10')];
+  t.players.forEach(p => { p.won = []; });
+  t.trick = { order: [1, 2, 0], plays: [], rounds: [], pot: [] }; t.turn = 1;
+  G.apply(t, 1, { type: 'play', card: 'D4' });
+  G.apply(t, 2, { type: 'play', card: 'H3' });
+  G.apply(t, 0, { type: 'play', card: 'H9' });   // A:n viimeinen kortti -> vaihe 2
+  assert.strictEqual(t.phase, 'p2');
+  assert.deepStrictEqual(t.players[0].hand.map(c => c.id), ['H9'], 'A sai korttinsa takaisin');
+  assert.deepStrictEqual(t.players[1].hand.map(c => c.id).sort(), ['C7', 'D4', 'S5'], 'B: oma kortti + käsi + valtti');
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['D10', 'H3']);
+}
+// --- automaattinen nosto: canBeat
+{
+  const t = p2State([['D9', 'C2'], ['H4', 'C3'], ['D10']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['D9'] });
+  assert.strictEqual(G.canBeat(t, 1), false, 'B ei voi lyödä');
+  G.autoTake(t, 1);
+  assert(t.players[1].hand.some(c => c.id === 'D9'));
+}
+
 // --- virheelliset siirrot
 const st = G.newGame(['A', 'B', 'C'], { rnd: rng(3) });
 assert.throws(() => G.apply(st, (st.turn + 1) % 3, { type: 'play', card: 'X1' }), /vuorosi/);

@@ -106,6 +106,11 @@ function p1Action(st, p, a) {
     card = pl.hand.splice(idx, 1)[0];
     log(st, `${pl.name} pelasi ${cardName(card)}`);
     drawOne(st, p); // uusi kortti käteen heti pelaamisen jälkeen
+    if (pl.hand.length === 0 && st.deck.length === 0) {
+      t.plays.push({ p, cards: [card] });
+      ev(st, { type: 'play', p, cards: [card] });
+      return endPhase1(st, p);
+    }
   } else fail('Tuntematon siirto.');
 
   t.plays.push({ p, cards: [card] });
@@ -142,6 +147,20 @@ function p1Action(st, p, a) {
   startTrickP1(st, winner);
 }
 
+// Jonkun kortit loppuivat: pöydän kortit palautetaan omistajille ja vaihe 2 alkaa
+function endPhase1(st, p) {
+  const t = st.trick;
+  const back = [];
+  for (const pl of [...t.rounds.flat(), ...t.plays]) {
+    st.players[pl.p].won.push(...pl.cards);
+    pl.cards.forEach(c => back.push({ p: pl.p, card: c }));
+  }
+  st.trick = null;
+  log(st, `${st.players[p].name}: kortit loppuivat – vaihe 1 päättyy.${back.length ? ' Pöydän kortit palautetaan omistajille.' : ''}`);
+  if (back.length) ev(st, { type: 'return', items: back });
+  return toPhase2(st);
+}
+
 function drawOne(st, i) {
   if (!st.deck.length) return;
   if (st.deck.length === 1) {
@@ -176,7 +195,7 @@ function toPhase2(st) {
   st.lastTrick = null;
   log(st, `Vaihe 2 alkaa! Valtti on ${SUIT_SYM[st.trump.s]} (${cardName(st.trump)}, ${st.players[st.trumpHolder].name}).`);
   st.players.forEach(p => {
-    p.hand = p.won; p.won = [];
+    p.hand = p.won.concat(p.hand); p.won = [];
     // Ilman kortteja jäänyt ei pääse pois, vaan on "nostokoira" ja joutuu nostamaan
     if (p.hand.length === 0) log(st, `${p.name} ei saanut yhtään korttia – nostokoira! Joutuu nostamaan.`);
   });
@@ -399,6 +418,7 @@ function view(st, me) {
     placements: st.placements,
     loser: st.loser,
     canRisk: st.phase === 'p1' && st.deck.length >= 2,
+    mustTake: me != null && st.turn === me && st.phase === 'p2' && !canBeat(st, me),
     log: st.log.slice(-40),
     logSeq: st.seq || 0,
     events: (st.events || []).slice(-30),
@@ -464,6 +484,22 @@ function botAction(st, p) {
   return { type: 'play', cards: [cands[0].id] };
 }
 
+// Voiko pelaaja lyödä pöydän korttia? (jos ei, nosto tehdään automaattisesti)
+function canBeat(st, p) {
+  if (st.phase !== 'p2' || !st.trick || !st.trick.plays.length) return true;
+  const top = topCard(st), T = st.trump.s;
+  return st.players[p].hand.some(c => beatsCard(c, top, T));
+}
+function autoTake(st, p) {
+  log(st, `${st.players[p].name} ei voi lyödä – nosto tehtiin automaattisesti.`);
+  return apply(st, p, { type: 'take' });
+}
+// Luovutus: tietokone jatkaa pelaajan puolesta
+function resign(st, p) {
+  log(st, `🏳️ ${st.players[p].name} luovutti – tietokone jatkaa hänen puolestaan.`);
+  ev(st, { type: 'resign', p });
+}
+
 // Aikaraja ylittyi: peli tekee siirron pelaajan puolesta
 function autoMove(st, p) {
   log(st, `⏰ ${st.players[p].name}: aika loppui – peli valitsi siirron.`);
@@ -472,7 +508,7 @@ function autoMove(st, p) {
 }
 
 module.exports = {
-  autoMove,
+  autoMove, canBeat, autoTake, resign,
   newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, canContinueRun, cardName, GameError,
   SUIT_SYM, makeDeck,
 };
