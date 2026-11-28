@@ -192,6 +192,17 @@
   .home .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 16px; }
   .home .or::before, .home .or::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.15); }
   .home .tagline { font-size: 17px; text-align: left; }
+  .roomlist { display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow-y: auto; }
+  .rl-item { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 9px 12px; }
+  .rl-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .rl-top { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rl-code { font-size: 13px; letter-spacing: 2px; color: var(--muted); margin-left: 4px; }
+  .rl-faces { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 14px; }
+  .rl-face { width: 24px; height: 24px; display: inline-block; }
+  .rl-face svg { width: 100%; height: 100%; display: block; }
+  .rl-faces .muted { margin-left: 6px; }
+  .rl-status { font-size: 14px; }
+  .rl-btn { flex: none; min-width: 92px; }
   .home .bigbtn { font-size: 22px; padding: 15px; width: 100%; }
   @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
     .home { grid-template-columns: auto minmax(380px, 540px); justify-content: center; align-items: center; column-gap: 56px; }
@@ -586,6 +597,7 @@ function renderHome() {
       <div class="or">tai liity koodilla</div>
       <div class="row" style="flex-wrap:nowrap"><input type="text" id="code" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:6px;text-align:center">
         <button id="join" class="ghost">Liity</button></div>
+      <div id="roomList" class="roomlist" hidden></div>
       <button id="rulesBtn" class="ghost small" style="align-self:center">📖 Säännöt</button>
     </div></div>`;
   const getName = () => {
@@ -613,6 +625,36 @@ function renderHome() {
   document.getElementById('name').onkeydown = e => { if (e.key === 'Enter') (document.getElementById('joinUrl') || document.getElementById('create')).click(); };
   const ju = document.getElementById('joinUrl'); if (ju) ju.onclick = () => join(roomCode);
   document.getElementById('rulesBtn').onclick = showRules;
+  document.getElementById('roomList').onclick = e => {
+    const b = e.target.closest('[data-join]'); if (b) join(b.dataset.join);
+  };
+  loadRooms();
+}
+
+// Käynnissä olevat pelit etusivulla
+let roomsTimer = null;
+const PHASE_TXT = { p1: 'keräysvaihe', p2: 'pelivaihe' };
+async function loadRooms() {
+  clearTimeout(roomsTimer);
+  const el = document.getElementById('roomList'); if (!el) return;
+  const j = await fetch('/api/rooms', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+  if (!document.body.contains(el)) return;
+  roomsTimer = setTimeout(loadRooms, 5000);
+  if (!j) return;
+  const list = j.rooms.filter(r => r.code !== roomCode);
+  el.hidden = !list.length;
+  if (!list.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="or">avoimet pelit</div>` + list.map(r => {
+    const canSit = r.state !== 'playing' && !r.full;
+    const status = r.state === 'playing' ? `🎴 Käynnissä – ${PHASE_TXT[r.phase] || 'peli'}` : r.state === 'over' ? '🏁 Peli päättyi' : '🟢 Odottaa pelaajia';
+    const faces = r.players.map(p => `<span class="rl-face" title="${esc(p.name)}${p.bot ? ' 🤖' : ''}">${typeof faceSVG === 'function' ? faceSVG(p.avatar, 'neutral') : ''}</span>`).join('');
+    return `<div class="rl-item">
+      <div class="rl-info"><div class="rl-top">👑 <b>${esc(r.host)}</b> <span class="rl-code">${esc(r.code)}</span></div>
+        <div class="rl-faces">${faces}<span class="muted">${r.players.length}/6${r.spectators ? ` · 👀 ${r.spectators}` : ''}</span></div>
+        <div class="muted rl-status">${status}</div></div>
+      <button class="${canSit ? '' : 'ghost'} rl-btn" data-join="${esc(r.code)}">${canSit ? 'Liity' : 'Katso 👀'}</button>
+    </div>`;
+  }).join('');
 }
 
 // Logo, jonka kieltä klikkaamalla koira nuolaisee
