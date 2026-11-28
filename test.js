@@ -48,7 +48,10 @@ for (let n = 3; n <= 6; n++) {
       let a = G.botAction(st, p);
       if (st.phase === 'p1' && st.deck.length >= 2 && r() < 0.1) a = { type: 'risk' };
       if (st.phase === 'p2' && a.type === 'play' && a.cards.length > 1) runs++;
-      if (st.phase === 'p2' && a.type === 'play' && st.trick.plays.length) assert.strictEqual(a.cards.length, 1);
+      if (st.phase === 'p2' && a.type === 'play' && st.trick.plays.length && a.cards.length > 1) {
+        const lp = st.trick.plays[st.trick.plays.length - 1].cards;
+        assert.strictEqual(lp[lp.length - 1].r, 2, 'useampi kortti vain kakkosen päälle');
+      }
       if (a.type === 'take') takes++;
       G.apply(st, p, a);
       if (st.trick && st.trick.rounds && st.trick.rounds.length) wars++;
@@ -74,7 +77,7 @@ function p2State(hands, trump) {
   const t = p2State([['H2', 'H3', 'H4', 'D9'], ['H5', 'H6', 'C2'], ['D2', 'C3']], 'S5');
   assert.throws(() => G.apply(t, 0, { type: 'play', cards: ['H3', 'H4'] }), /kakkosesta/);
   G.apply(t, 0, { type: 'play', cards: ['H2', 'H3', 'H4'] });
-  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H5', 'H6'] }), /yhdellä/);
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H5', 'H6'] }), /kakkosta/);
   G.apply(t, 1, { type: 'play', cards: ['H5'] });
   G.apply(t, 2, { type: 'take' });
   assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4'], 'nosti suoran');
@@ -115,6 +118,26 @@ function p2State(hands, trump) {
   G.apply(t, 1, { type: 'take' });     // nostaa D4, pöytä tyhjä
   assert.strictEqual(t.turn, 0, 'nostokoira ohitettiin ja uusi tikki alkoi');
   assert(t.log.some(m => m.includes('ohittaa')));
+}
+
+// --- pöydän kakkosta saa jatkaa suoralla 3-4-5
+{
+  const t = p2State([['H2', 'C9'], ['H3', 'H4', 'H5', 'D7'], ['D2', 'C3'], ['S9', 'C4']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['H2'] });
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H4', 'H5'] }), /kolmosesta/);
+  G.apply(t, 1, { type: 'play', cards: ['H3', 'H4', 'H5'] });
+  assert.strictEqual(t.trick.plays.length, 2);
+  G.apply(t, 2, { type: 'take' });
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['C3', 'D2', 'H2', 'H3', 'H4', 'H5'], 'nosti koko suoran kakkosesta');
+  assert(G.canContinueRun([C('D3'), C('D4')], C('D2')));
+  assert(!G.canContinueRun([C('D3'), C('D4')], C('D5')), 'vain kakkosta saa jatkaa');
+  assert(!G.canContinueRun([C('H3'), C('H4')], C('D2')), 'saman maan suora');
+}
+{
+  // Ei-kakkosta ei voi lyödä usealla kortilla
+  const t = p2State([['H6', 'C9'], ['H7', 'H8', 'D7'], ['D2']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['H6'] });
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H7', 'H8'] }), /kakkosta/);
 }
 
 // --- virheelliset siirrot

@@ -181,6 +181,26 @@ function beatsCard(c, top, trumpSuit) {
   if (c.s === trumpSuit) return true; // valttia saa käyttää aina
   return c.s === top.s && c.r > top.r;
 }
+// Jatkaako `cards` pöydän kakkosta suoralla 3, 4, 5…?
+function canContinueRun(cards, top) {
+  if (!top || top.r !== 2 || cards.length < 2) return false;
+  if (!cards.every(c => c.s === top.s)) return false;
+  const rs = cards.map(c => c.r).sort((a, b) => a - b);
+  return rs.every((r, k) => r === k + 3);
+}
+// Nostettavat kortit: ensimmäinen kortti – tai koko suora, jos tikki alkoi kakkosesta alkavalla suoralla
+function takeCards(t) {
+  const first = t.plays.shift();
+  const out = first.cards.slice();
+  if (first.cards.length === 1 && first.cards[0].r === 2 && t.plays[0] && t.plays[0].cont) out.push(...t.plays.shift().cards);
+  return out;
+}
+// Mitä nosto veisi (käyttöliittymää varten)
+function takePreview(t) {
+  if (!t || !t.plays.length) return [];
+  return takeCards({ plays: t.plays.slice() });
+}
+
 // Pöydän päällimmäinen kortti = viimeisen pelin ylin kortti
 function topCard(st) {
   const pl = st.trick.plays;
@@ -204,10 +224,10 @@ function p2Action(st, p, a) {
   if (a.type === 'take') {
     if (t.plays.length === 0) fail('Pöydällä ei ole nostettavaa – aloita pelaamalla kortti.');
     // Nostetaan tikin ensimmäinen kortti – tai koko suora, jos tikki alkoi kakkosesta alkavalla suoralla
-    const first = t.plays.shift();
-    pl.hand.push(...first.cards);
+    const taken = takeCards(t);
+    pl.hand.push(...taken);
     t.actions++;
-    log(st, `${pl.name} ei lyönyt ja nosti ${cardsName(first.cards)}`);
+    log(st, `${pl.name} ei lyönyt ja nosti ${cardsName(taken)}`);
     return afterP2(st, p);
   }
   if (a.type !== 'play') fail('Tuntematon siirto.');
@@ -216,17 +236,22 @@ function p2Action(st, p, a) {
   const cards = ids.map(id => pl.hand.find(c => c.id === id));
   if (cards.some(c => !c)) fail('Sinulla ei ole niitä kortteja.');
   cards.sort((x, y) => x.r - y.r);
+  let cont = false;
   if (t.plays.length > 0) {
-    if (cards.length !== 1) fail('Lyödä voi vain yhdellä kortilla.');
-    if (!beatsCard(cards[0], topCard(st), st.trump.s)) fail('Tuo ei lyö pöydän korttia. Lyö isommalla samaa maata tai valtilla – tai nosta.');
+    const top = topCard(st);
+    if (cards.length > 1) {
+      // Pöydän kakkosta saa jatkaa saman maan suoralla 3-4-5…
+      if (!st.sequences || !canContinueRun(cards, top)) fail('Usealla kortilla voi lyödä vain pöydän kakkosta: saman maan suora kolmosesta alkaen (esim. 2♥ pöydässä → 3♥ 4♥ 5♥).');
+      cont = true;
+    } else if (!beatsCard(cards[0], top, st.trump.s)) fail('Tuo ei lyö pöydän korttia. Lyö isommalla samaa maata tai valtilla – tai nosta.');
   } else if (cards.length > 1) {
     if (!st.sequences) fail('Suorat eivät ole käytössä – pelaa yksi kortti.');
     if (!isValidRun(cards)) fail('Suoran pitää olla saman maan kortteja kakkosesta alkaen (esim. 2♥ 3♥ 4♥).');
   }
   pl.hand = pl.hand.filter(c => !ids.includes(c.id));
-  t.plays.push({ p, cards });
+  t.plays.push(cont ? { p, cards, cont: true } : { p, cards });
   t.actions++;
-  log(st, `${pl.name} ${t.plays.length === 1 ? 'aloitti' : 'löi'} ${cardsName(cards)}`);
+  log(st, `${pl.name} ${t.plays.length === 1 ? 'aloitti' : cont ? 'jatkoi suoraa' : 'löi'} ${cardsName(cards)}`);
   if (pl.hand.length === 0) {
     pl.out = true;
     st.placements.push(p);
@@ -312,7 +337,7 @@ function view(st, me) {
     trumpHolder: st.trump ? st.trumpHolder : null,
     trick: st.trick ? (st.phase === 'p1'
       ? { rounds: st.trick.rounds, plays: st.trick.plays, war: st.trick.rounds.length > 0 }
-      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions }) : null,
+      : { plays: st.trick.plays, need: st.trick.need, actions: st.trick.actions, take: takePreview(st.trick) }) : null,
     discard: st.discard,
     lastTrick: st.lastTrick,
     placements: st.placements,
@@ -360,6 +385,11 @@ function botAction(st, p) {
     return { type: 'play', cards: [pick.id] };
   }
   const top = topCard(st);
+  if (st.sequences && top.r === 2) {
+    const run = [];
+    for (let r = 3; ; r++) { const c = hand.find(x => x.s === top.s && x.r === r); if (!c) break; run.push(c); }
+    if (run.length >= 2) return { type: 'play', cards: run.map(c => c.id) };
+  }
   const cands = hand.filter(c => beatsCard(c, top, T));
   if (!cands.length) return { type: 'take' };
   const cost = c => (c.s === T ? 100 : 0) + c.r;
@@ -375,6 +405,6 @@ function autoMove(st, p) {
 
 module.exports = {
   autoMove,
-  newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, cardName, GameError,
+  newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, canContinueRun, cardName, GameError,
   SUIT_SYM, makeDeck,
 };
