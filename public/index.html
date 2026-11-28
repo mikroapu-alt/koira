@@ -307,6 +307,36 @@
   .flashban.out { opacity: 0; transform: translate(-50%, -60%); }
   @keyframes fbin { from { opacity: 0; transform: translate(-50%, -50%) scale(.7); } }
   @keyframes fbblink { 50% { border-color: #ff5a4f; } }
+  .taunt { position: fixed; z-index: 70; transform: translate(-50%, -50%) rotate(var(--rot)); pointer-events: none; text-align: center;
+    animation: tauntpop 1.9s cubic-bezier(.2,1.4,.4,1) forwards; max-width: 92vw; }
+  .taunt .tt { font-size: clamp(26px, 6vw, 54px); font-weight: 900; line-height: 1.1; color: #fff;
+    -webkit-text-stroke: 1px rgba(0,0,0,.35); text-shadow: 0 4px 0 rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.7); }
+  .taunt .tw { font-size: clamp(15px, 3vw, 22px); font-weight: 800; color: #ffe2a8; text-shadow: 0 2px 8px rgba(0,0,0,.8); margin-bottom: 2px; }
+  .taunt.k-bad .tt { color: #ff9c8a; } .taunt.k-good .tt { color: #ffd257; } .taunt.k-war .tt { color: #ff8a3d; }
+  @keyframes tauntpop { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--rot)) scale(.3); }
+    14% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot)) scale(1.08); }
+    24% { transform: translate(-50%, -50%) rotate(var(--rot)) scale(1); }
+    80% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot)) scale(1.02); }
+    100% { opacity: 0; transform: translate(-50%, -62%) rotate(var(--rot)) scale(.9); } }
+  .botbubble { position: fixed; z-index: 65; transform: translate(-50%, calc(-100% - 10px)); background: #fff; color: #2a1a0c; font-weight: 700;
+    font-size: 15px; padding: 7px 12px; border-radius: 14px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none;
+    animation: bubblein .25s ease-out; transition: opacity .35s; }
+  .botbubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; }
+  .botbubble.below { transform: translate(-50%, 10px); }
+  .botbubble.below::after { bottom: auto; top: -7px; border-top: 0; border-bottom: 7px solid #fff; }
+  .botbubble.out { opacity: 0; }
+  @keyframes bubblein { from { opacity: 0; margin-top: 8px; } to { opacity: 1; margin-top: 0; } }
+  .reactfx { position: fixed; z-index: 66; font-size: 34px; pointer-events: none; transform: translate(-50%, -50%); opacity: 0;
+    animation: reactup 1.8s ease-out forwards; }
+  @keyframes reactup { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 15% { opacity: 1; transform: translate(-50%, -80%) scale(1.2); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -260%) scale(1); } }
+  .reactpop { position: fixed; z-index: 80; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #2b1d10; border: 1px solid rgba(255,255,255,.15);
+    border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  .reactpop button { font-size: 26px; padding: 6px; background: transparent; border: 0; box-shadow: none; min-width: 0; min-height: 0; border-radius: 10px; }
+  .reactpop button:hover { background: rgba(255,255,255,.1); }
+  .avatar { position: relative; }
+  .zzz { position: absolute; right: -6px; top: -10px; font-size: 18px; animation: zzz 1.6s ease-in-out infinite; pointer-events: none; }
+  @keyframes zzz { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .7; } 50% { transform: translateY(-6px) rotate(8deg); opacity: 1; } }
   .takebtn { padding: 5px 12px !important; font-size: 15px !important; min-height: 0 !important; }
   .minis { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 5px; max-width: 260px; }
   .mini { display: inline-flex; align-items: center; gap: 1px; background: var(--card); color: var(--black); border-radius: 4px; padding: 1px 4px; font-size: 13px; font-weight: 800; line-height: 1.3; }
@@ -432,10 +462,10 @@
   @media (max-width: 600px) {
     .av-chip { width: 34px; height: 34px; }
     .av-me { width: 30px; height: 30px; margin-right: 5px; }
-    .game-mode .topbar { flex-wrap: nowrap; gap: 6px; }
-    .game-mode .topbar .phase { padding: 5px 10px; font-size: 15px !important; white-space: nowrap; }
+    .game-mode .topbar { flex-wrap: nowrap; gap: 5px; }
+    .game-mode .topbar .phase { padding: 5px 8px; font-size: 15px !important; white-space: nowrap; }
     .game-mode .topbar .roomcode { font-size: 13px; }
-    .game-mode .topbar .rulesbtn { padding: 5px 9px; font-size: 16px; }
+    .game-mode .topbar .rulesbtn { padding: 5px 7px; font-size: 16px; }
     .game-mode .topbar .toplogo { height: 40px; }
     .facepick svg { width: 64px; height: 64px; }
     .pile { width: 26px; }
@@ -584,7 +614,7 @@ const cname = c => (RANK[c.r] || c.r) + SUIT[c.s];
 
 // ---------------------------------------------------------------- aloitus
 function renderHome() {
-  data = null; updateMusic(); updateChat();
+  data = null; fxSeen = null; updateMusic(); updateChat();
   $app.className = 'wrap home-mode';
   const name = localStorage.getItem('koira:name') || '';
   $app.innerHTML = `<div class="home">
@@ -720,9 +750,9 @@ function scoresHTML() {
   if (!s.length) return '';
   s.sort((a, b) => b[1].points - a[1].points || a[1].losses - b[1].losses);
   return `<div class="panel"><h2>Illan tilanne</h2><table class="scores">
-    <tr><th>Pelaaja</th><th class="n">Pelit</th><th class="n">Voitot</th><th class="n">Koirana</th><th class="n">Pisteet</th></tr>
-    ${s.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="n">${v.games}</td><td class="n">${v.wins}</td><td class="n">${v.losses} 🐕</td><td class="n">${v.points}</td></tr>`).join('')}
-    </table><div class="muted" style="margin-top:8px">Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0.</div></div>`;
+    <tr><th>Pelaaja</th><th class="n">Pelit</th><th class="n">Voitot</th><th class="n" title="Pisin voittoputki">Putki</th><th class="n">Koirana</th><th class="n">Pisteet</th></tr>
+    ${s.map(([n, v]) => `<tr><td>${esc(n)}${v.streak >= 2 ? ` <span title="Voittoputki">🔥${v.streak}</span>` : ''}${data.room.lastLoser === n ? ' 🐕' : ''}</td><td class="n">${v.games}</td><td class="n">${v.wins}</td><td class="n">${v.best || 0}</td><td class="n">${v.losses} 🐕</td><td class="n">${v.points}</td></tr>`).join('')}
+    </table><div class="muted" style="margin-top:8px">Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0. ${(() => { const k = s.slice().sort((a, b) => b[1].losses - a[1].losses)[0]; return k && k[1].losses ? `Eniten koirana: <b>${esc(k[0])}</b> (${k[1].losses} 🐕).` : ''; })()}</div></div>`;
 }
 
 function renderLobby(conn) {
@@ -744,7 +774,7 @@ function renderLobby(conn) {
         <h2>Pelaajat (${R.seats.length}/6)</h2>
         ${R.seats.map((s, i) => `<div class="seat"><span class="dot ${s.connected ? '' : 'off'}"></span>
           ${i === R.you ? `<button class="avbtn" id="pickFace" title="Vaihda naama">${avatarHTML(i, 'lobby')}<span>vaihda</span></button>` : avatarHTML(i, 'lobby')}
-          <b>${esc(s.name)}</b> ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
+          <b>${esc(s.name)}</b>${R.lastLoser === s.name ? ' <span title="Viime pelin koira">🐕</span>' : ''} ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
           <span class="grow"></span>
           ${R.host && i !== R.you ? `<button class="small ghost" data-remove="${i}">Poista</button>` : ''}</div>`).join('')}
         ${R.spectators && R.spectators.length ? `<div class="muted" style="margin-top:8px">👀 Katsojat (pääsevät seuraavaan peliin): ${R.spectators.map(esc).join(', ')}</div>` : ''}
@@ -766,6 +796,8 @@ function renderLobby(conn) {
             <span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>
           <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Vuoron aikaraja</span>
             <select id="turnLimit" ${R.host ? '' : 'disabled'}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
+          <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Herjat</span>
+            <select id="taunts" ${R.host ? '' : 'disabled'}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <div style="margin-top:12px"><button class="ghost small" id="rulesBtn">📖 Säännöt</button></div>
         </div>
         ${scoresHTML()}
@@ -786,9 +818,12 @@ function renderLobby(conn) {
   });
   const seq = document.getElementById('seq');
   if (seq && R.host) seq.onchange = () => api('sequences', { on: seq.checked });
+  const tn = document.getElementById('taunts');
+  if (tn && R.host) tn.onchange = () => api('taunts', { mode: tn.value });
   const tl = document.getElementById('turnLimit');
   if (tl && R.host) tl.onchange = () => api('turnLimit', { sec: Number(tl.value) });
   $app.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => api('remove', { seat: Number(b.dataset.remove) }));
+  processFx(R.fx);
 }
 
 // ---------------------------------------------------------------- peli
@@ -829,7 +864,7 @@ function renderGame(conn) {
     const hostBtn = R.host && !seat.origBot && !seat.resigned && (!seat.connected || seat.bot) && g.phase !== 'over'
       ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
     return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
-      <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}</div>
+      <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}${R.lastLoser === p.name ? ' <span title="Viime pelin koira">🐕</span>' : ''}</div>
       <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}${g.phase === 'p1' && !phone ? ` · ${p.won} kerätty` : ''}${g.phase === 'p1' && phone ? hpileHTML(p.won) : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
       ${spect && R.spectator && seat.origBot && seat.bot && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
@@ -939,16 +974,16 @@ function renderGame(conn) {
   }
 
   $app.innerHTML = `${conn}
-    <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phone ? phaseShort : phaseLabel}</span><span class="roomcode muted">${phone ? '' : 'Huone '}${R.code}</span>
+    <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phone ? phaseShort : phaseLabel}</span>${phone ? '' : `<span class="roomcode muted">Huone ${R.code}</span>`}
       <button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button>
       ${g.phase !== 'over' && !spect && !mySeat.resigned && !myP.out ? `<button class="ghost small rulesbtn" id="resignBtn" title="Luovuta">${phone ? '🏳️' : '🏳️ Luovuta'}</button>` : ''}
       ${g.phase !== 'over' && mySeat.resigned ? `<button class="small rulesbtn" id="unresignBtn" title="Palaa peliin">${phone ? '↩️' : '↩️ Palaa peliin'}</button>` : ''}
-      ${spect ? `<span class="badge gold">👀 katsoja</span>` : ''}<span class="grow"></span></div>
+      ${spect ? `<span class="badge gold">👀 katsoja</span>` : `<button class="ghost small rulesbtn" id="reactBtn" title="Reaktio">😀</button>`}<span class="grow"></span></div>
     <div class="opps">${oppHTML}</div>
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
     <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
     <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
-    ${spect ? `<div class="mebar muted">👀 Katsot peliä ja näet kaikkien kortit. Voit ottaa botin paikan (🙋) tai tulla mukaan seuraavaan peliin.</div>` : `<div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(myP.won, true) : ''}<b class="${mySeat.resigned ? 'resigned' : ''}">${mySeat.resigned ? '<span class="rx">✕</span>' : ''}${esc(myP.name)}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${myP.won} kerätty` : ''}</span>
+    ${spect ? `<div class="mebar muted">👀 Katsot peliä ja näet kaikkien kortit. Voit ottaa botin paikan (🙋) tai tulla mukaan seuraavaan peliin.</div>` : `<div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(myP.won, true) : ''}<b class="${mySeat.resigned ? 'resigned' : ''}">${mySeat.resigned ? '<span class="rx">✕</span>' : ''}${esc(myP.name)}${R.lastLoser === myP.name ? ' 🐕' : ''}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${myP.won} kerätty` : ''}</span>
       ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>`}
     ${over}`;
   fitGame(g.hand);
@@ -978,12 +1013,111 @@ function renderGame(conn) {
   on('showRules', showRules);
   on('resignBtn', () => { if (confirm('Luovutetaanko? Tietokone pelaa loppupelin puolestasi.')) api('resign'); });
   on('unresignBtn', () => api('unresign'));
+  on('reactBtn', e => { e.stopPropagation(); toggleReactPop(); });
+  processFx(R.fx);
+  paintSleepy();
   $app.querySelectorAll('[data-takeseat]').forEach(b => b.onclick = () => {
     const i = Number(b.dataset.takeseat);
     if (confirm(`Jatketaanko peliä pelaajan ${data.game.players[i].name} paikalla? Saat hänen korttinsa.`)) api('takeSeat', { seat: i });
   });
   $app.querySelectorAll('[data-botify]').forEach(b => b.onclick = () => api('botify', { seat: Number(b.dataset.botify) }));
 }
+
+// ================= herjat, repliikit, reaktiot =================
+const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️'];
+let fxSeen = null; // { taunt, bubble, react } – viimeksi näytetyt
+function processFx(fx) {
+  if (!fx) return;
+  const ids = { taunt: fx.taunt ? fx.taunt.id : 0, bubble: fx.bubble ? fx.bubble.id : 0, react: Math.max(0, ...(fx.reacts || []).map(x => x.id)) };
+  if (!fxSeen) { fxSeen = ids; return; } // ensimmäinen lataus: ei toisteta vanhoja
+  const age = x => fx.now - x.t;
+  if (fx.taunt && fx.taunt.id > fxSeen.taunt && age(fx.taunt) < 4000) {
+    const t = fx.taunt;
+    setTimeout(() => showTaunt(t), Math.max(0, (t.delay || 0) - age(t)) + 250);
+  }
+  if (fx.bubble && fx.bubble.id > fxSeen.bubble && age(fx.bubble) < 4000) showBubble(fx.bubble);
+  for (const r of fx.reacts || []) if (r.id > fxSeen.react && age(r) < 4000) showReact(r);
+  fxSeen = ids;
+}
+function avatarRect(p) {
+  const el = document.querySelector(`[data-p="${p}"] .avatar`);
+  return el ? el.getBoundingClientRect() : null;
+}
+function showTaunt(t, tries = 0) {
+  if (!data || !data.game || Date.now() < endingUntil) return;
+  // ei päällekkäin muiden ilmoitusten kanssa
+  if (document.querySelector('.flashban, .taunt') && tries < 8) return setTimeout(() => showTaunt(t, tries + 1), 500);
+  const tb = document.querySelector('.table');
+  const r = tb ? tb.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  const el = document.createElement('div');
+  el.className = 'taunt k-' + (t.kind || 'info');
+  const who = t.p != null && data.game.players[t.p] ? data.game.players[t.p].name.replace(' 🤖', '') : '';
+  el.innerHTML = `${who ? `<div class="tw">${esc(who)}</div>` : ''}<div class="tt">${esc(t.text)}</div>`;
+  el.style.left = (r.left + r.width / 2) + 'px';
+  el.style.top = (r.top + r.height / 2) + 'px';
+  el.style.setProperty('--rot', ((Math.random() * 10 - 5).toFixed(1)) + 'deg');
+  document.body.appendChild(el);
+  play('taunt');
+  setTimeout(() => el.remove(), 2000);
+}
+function showBubble(b) {
+  const r = avatarRect(b.p); if (!r) return;
+  const el = document.createElement('div');
+  el.className = 'botbubble';
+  el.textContent = b.text;
+  el.style.left = (r.left + r.width / 2) + 'px';
+  el.style.top = r.top + 'px';
+  document.body.appendChild(el);
+  // pidetään ruudun sisällä
+  const br = el.getBoundingClientRect();
+  if (br.left < 6) el.style.left = (parseFloat(el.style.left) + 6 - br.left) + 'px';
+  if (br.right > innerWidth - 6) el.style.left = (parseFloat(el.style.left) - (br.right - innerWidth + 6)) + 'px';
+  if (br.top < 4) { el.style.top = r.bottom + 'px'; el.classList.add('below'); }
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3000);
+}
+function showReact(x) {
+  const r = avatarRect(x.p); if (!r) return;
+  for (let k = 0; k < 3; k++) {
+    const el = document.createElement('div');
+    el.className = 'reactfx';
+    el.textContent = x.e;
+    el.style.left = (r.left + r.width / 2 + (k - 1) * 14) + 'px';
+    el.style.top = (r.top + r.height / 2) + 'px';
+    el.style.animationDelay = (k * 120) + 'ms';
+    el.style.setProperty('--dx', ((Math.random() * 40 - 20) | 0) + 'px');
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2000 + k * 120);
+  }
+}
+function toggleReactPop() {
+  let pop = document.getElementById('reactPop');
+  if (pop) { pop.remove(); return; }
+  const btn = document.getElementById('reactBtn'); if (!btn) return;
+  const r = btn.getBoundingClientRect();
+  pop = document.createElement('div');
+  pop.id = 'reactPop'; pop.className = 'reactpop';
+  pop.innerHTML = REACTIONS.map(e => `<button data-e="${e}">${e}</button>`).join('');
+  pop.style.left = Math.max(6, Math.min(innerWidth - 230, r.left)) + 'px';
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.onclick = ev => { const b = ev.target.closest('[data-e]'); if (!b) return; api('react', { e: b.dataset.e }); pop.remove(); };
+  document.body.appendChild(pop);
+  setTimeout(() => document.addEventListener('click', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); } document.removeEventListener('click', off); }), 0);
+}
+// Pitkään miettivä pelaaja nukahtaa 💤
+let sleepKey = null, sleepSince = 0;
+function isSleepy(i) {
+  const g = data && data.game;
+  return !!g && g.phase !== 'over' && g.turn === i && sleepKey === `${g.turn}:${g.evn}` && Date.now() - sleepSince > 20000;
+}
+function paintSleepy() {
+  const g = data && data.game;
+  if (!g) return;
+  const key = `${g.turn}:${g.evn}`;
+  if (key !== sleepKey) { sleepKey = key; sleepSince = Date.now(); }
+  if (isSleepy(g.turn)) document.querySelectorAll(`[data-p="${g.turn}"] .avatar`).forEach(a => { if (!a.querySelector('.zzz')) a.insertAdjacentHTML('beforeend', '<span class="zzz">💤</span>'); });
+}
+setInterval(() => { if (data && data.game && data.room.status === 'game') paintSleepy(); }, 1000);
 
 // ================= naamat ja ilmeet =================
 const expr = {}; // pelaaja -> { e, until, start }
@@ -1003,7 +1137,7 @@ function avatarHTML(i, size, turn, force) {
   const x = exprOf(i);
   const e = force || (x ? x.e : 'neutral');
   const anim = !force && x && Date.now() - x.start < 350 ? ' anim-' + e : '';
-  return `<div class="avatar av-${size}${turn ? ' turn' : ''}${anim}" title="${esc(seat.name)}">${faceSVG(seat.avatar || 'mies', e)}</div>`;
+  return `<div class="avatar av-${size}${turn ? ' turn' : ''}${anim}" title="${esc(seat.name)}">${faceSVG(seat.avatar || 'mies', e)}${size !== 'lobby' && isSleepy(i) ? '<span class="zzz">💤</span>' : ''}</div>`;
 }
 function showFacePicker() {
   const R = data.room, cur = (R.seats[R.you] || {}).avatar;
@@ -1402,6 +1536,7 @@ const sfx = {
     tone(260, 0.16, { type: 'square', vol: 0.12, slide: 0.5, delay, attack: 0.01 });
     noise(0.1, { vol: 0.25, freq: 700, delay });
   },
+  taunt: () => { tone(520, 0.09, { type: 'triangle', vol: 0.16, slide: 1.6 }); tone(880, 0.12, { type: 'triangle', vol: 0.12, delay: 0.08, slide: 0.7 }); },
   chomp: () => { noise(0.12, { vol: 0.45, freq: 500, type: 'lowpass' }); tone(140, 0.12, { type: 'square', vol: 0.12, slide: 0.6 }); noise(0.06, { vol: 0.25, freq: 2500, delay: 0.08 }); },
   fanfare: () => {
     const N = [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.32], [659, 0.82, 0.14], [784, 0.98, 0.7]];
