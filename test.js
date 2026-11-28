@@ -51,7 +51,7 @@ for (let n = 3; n <= 6; n++) {
       if (st.phase === 'p2' && a.type === 'play' && st.trick.plays.length && a.cards.length > 1) {
         const lp = st.trick.plays[st.trick.plays.length - 1].cards;
         const mine = a.cards.map(id => Number(id.slice(1))).sort((x, y) => x - y);
-        assert.strictEqual(mine[0], lp[lp.length - 1].r + 1, 'jatkosuora alkaa seuraavasta kortista');
+        assert(mine[0] === lp[lp.length - 1].r + 1 || (mine[0] === 2 && a.cards[0][0] === st.trump.s), 'jatkosuora tai valttisuora kakkosesta');
       }
       if (a.type === 'take') takes++;
       G.apply(st, p, a);
@@ -258,6 +258,31 @@ function p2State(hands, trump) {
   assert.strictEqual(G.canBeat(t, 1), false, 'B ei voi lyödä');
   G.autoTake(t, 1);
   assert(t.players[1].hand.some(c => c.id === 'D9'));
+}
+
+// --- kakkosesta alkava valttisuora saa lyödä muun maan kortin; sitä saa jatkaa
+{
+  const t = p2State([['H9', 'C2'], ['S2', 'S3', 'S4', 'D7'], ['S5', 'S6', 'C3'], ['D2', 'C4']], 'S8');
+  G.apply(t, 0, { type: 'play', cards: ['H9'] });
+  G.apply(t, 1, { type: 'play', cards: ['S2', 'S3', 'S4'] });   // valttisuora hertan päälle
+  assert.strictEqual(t.trick.plays.length, 2);
+  G.apply(t, 2, { type: 'play', cards: ['S5', 'S6'] });         // jatkaa valttisuoraa
+  assert.strictEqual(t.trick.plays.length, 3);
+  // valttisuora ei käy valtin päälle, ellei se jatka suoraa
+  const u = p2State([['S9', 'C2'], ['S2', 'S3', 'D7'], ['C3']], 'S8');
+  G.apply(u, 0, { type: 'play', cards: ['S9'] });
+  assert.throws(() => G.apply(u, 1, { type: 'play', cards: ['S2', 'S3'] }));
+}
+// --- vaihe 2: valtinsaajasta seuraava aloittaa
+{
+  const t = G.newGame(['A', 'B', 'C'], { rnd: rng(33) });
+  t.deck = []; t.trump = C('S5'); t.trumpHolder = 1;
+  t.players[0].hand = [C('H9')]; t.players[1].hand = [C('D4'), C('C7')]; t.players[2].hand = [C('H3'), C('D10')];
+  t.players.forEach(p => { p.won = []; });
+  t.trick = { order: [0, 1, 2], plays: [], rounds: [], pot: [] }; t.turn = 0;
+  G.apply(t, 0, { type: 'play', card: 'H9' });
+  assert.strictEqual(t.phase, 'p2');
+  assert.strictEqual(t.turn, 2, 'valtinsaajasta (B) seuraava eli C aloittaa');
 }
 
 // --- virheelliset siirrot

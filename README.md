@@ -33,7 +33,8 @@ Huomioita:
 2. Muut avaavat linkin ja kirjoittavat nimensä.
 3. Vetäjä voi lisätä botteja, kytkeä suorat päälle tai pois ja valita vuoron aikarajan (oletus 30 s; kun aika loppuu, peli tekee siirron pelaajan puolesta). Kun pelaajia on 3–6, peli voi alkaa.
 4. Kortti valitaan napauttamalla ja pelataan **Pelaa**-napilla, tai suoraan tuplaklikkauksella. Suoraa pelatessa valitaan useampi kortti (vain tikin aloittajana).
-5. Jos yhteys katkeaa, saman linkin avaaminen samalla laitteella palauttaa pelaajan omalle paikalleen. Vetäjä voi myös korvata poissa olevan pelaajan botilla ja palauttaa paikan myöhemmin.
+5. Kesken pelin kutsulinkillä liittyvä on katsoja: hän näkee kaikkien kortit ja pääsee mukaan seuraavaan peliin.
+6. Jos yhteys katkeaa, saman linkin avaaminen samalla laitteella palauttaa pelaajan omalle paikalleen. Vetäjä voi myös korvata poissa olevan pelaajan botilla ja palauttaa paikan myöhemmin.
 
 ## Ääni ja chatti
 
@@ -49,7 +50,8 @@ Huomioita:
 - **Sota:** jos suurin arvo on tasan usealla, nämä pelaajat pelaavat uudet kortit ja isoin vie kaiken. Jos sotaan osallistuvan käsi on tyhjä, hän riskeeraa pakasta.
 - **Valtti:** pakan viimeisen kortin saaja pitää sen piilossa, ja kortti kuuluu hänen voitettuihin kortteihinsa.
 - **Vaihe 1 päättyy** heti, kun jonkun kortit loppuvat. Pöydällä olevat kortit (myös sodassa) palautuvat omistajilleen, ja kakkosvaiheen käteen tulevat kerätyt kortit sekä kädessä olleet kortit.
-- **Vaihe 2:** vaiheessa 1 voitetut kortit ovat uusi käsi, ja valttikortin saaja aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla, jota saa käyttää aina. Valtti lyödään isommalla valtilla.
+- **Vaihe 2:** vaiheessa 1 voitetut kortit ovat uusi käsi, ja valttikortin saajasta seuraava aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla, jota saa käyttää aina. Valtti lyödään isommalla valtilla.
+- **Valttisuora:** kakkosesta alkavalla valttisuoralla saa aloittaa tikin tai lyödä minkä tahansa muun maan kortin.
 - **Suorat** (valinnainen): tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.
 - Pöydässä olevaa kakkosesta alkavaa suoraa (myös pelkkää kakkosta) saa jatkaa samasta maasta niin pitkälle kuin kortteja riittää, esim. 2♥ 3♥ → 4♥ 5♥ 6♥ tai 2–6 → 7–9. Silloin nostaja nostaa koko suoran kakkosesta alkaen.
 - Jos pelaaja ei lyö, hän nostaa tikin ensimmäisen kortin, tai koko suoran, jos tikki alkoi kakkosesta alkavalla suoralla. Muut kortit jäävät pöytään, ja seuraava lyö pöydän päällimmäistä korttia.

@@ -50,7 +50,17 @@ function createRoom() {
 }
 
 function seatOf(r, tok) { return r.seats.findIndex(s => s.token === tok); }
-function isHost(r, i) { return i >= 0 && r.seats.findIndex(s => !s.bot) === i; }
+function specOf(r, tok) { return tok ? (r.spectators || []).find(s => s.token === tok) : null; }
+// Vetäjä = ensimmäinen ihmispelaaja (myös luovuttanut, vaikka tietokone pelaa hänen puolestaan)
+function isHost(r, i) { return i >= 0 && r.seats.findIndex(s => !s.origBot) === i; }
+// Katsojat pääsevät mukaan seuraavaan peliin
+function promoteSpectators(r) {
+  r.spectators = r.spectators || [];
+  while (r.spectators.length && r.seats.length < 6) {
+    const sp = r.spectators.shift();
+    r.seats.push({ name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar) });
+  }
+}
 
 // Koneen lähiverkko-osoite, jotta localhostilla avattu kutsulinkki toimii myös kavereilla
 function lanBase() {
@@ -62,12 +72,14 @@ function lanBase() {
   return pref ? `http://${pref}:${PORT}` : null;
 }
 
-function roomView(r, me) {
+function roomView(r, me, spec) {
   const connected = new Set([...r.clients].map(c => seatOf(r, c.token)));
   return {
     room: {
       code: r.code,
       you: me,
+      spectator: !!spec,
+      spectators: (r.spectators || []).map(s => s.name),
       host: isHost(r, me),
       sequences: r.sequences,
       status: r.game ? 'game' : 'lobby',
@@ -79,7 +91,7 @@ function roomView(r, me) {
       chat: r.chat.slice(-60),
       chatSeq: r.chatSeq,
     },
-    game: r.game ? G.view(r.game, me) : null,
+    game: r.game ? G.view(r.game, me >= 0 ? me : null, { reveal: me < 0 && !!spec }) : null,
   };
 }
 
@@ -89,8 +101,9 @@ function broadcast(r) {
   scheduleAutoTake(r);
   for (const c of r.clients) {
     const seat = seatOf(r, c.token);
-    if (seat < 0) { c.res.end(); r.clients.delete(c); continue; }
-    send(c.res, roomView(r, seat));
+    const spec = seat < 0 ? specOf(r, c.token) : null;
+    if (seat < 0 && !spec) { c.res.end(); r.clients.delete(c); continue; }
+    send(c.res, roomView(r, seat, spec));
   }
   scheduleBot(r);
 }
@@ -194,10 +207,18 @@ function handle(body) {
     if (!name) throw new G.GameError('Anna nimi.');
     // Sama nimi samalla laitteella -> palaa omalle paikalle
     const existing = seatOf(r, body.token);
-    if (existing >= 0) return { room: r.code, token: body.token };
-    if (r.game) throw new G.GameError('Peli on jo käynnissä. Odota, että se päättyy.');
-    if (r.seats.length >= 6) throw new G.GameError('Huone on täynnä (6 pelaajaa).');
-    if (r.seats.some(s => s.name.toLowerCase() === name.toLowerCase())) throw new G.GameError('Nimi on jo käytössä tässä huoneessa.');
+    if (existing >= 0 || specOf(r, body.token)) return { room: r.code, token: body.token };
+    r.spectators = r.spectators || [];
+    if ([...r.seats, ...r.spectators].some(s => s.name.toLowerCase() === name.toLowerCase())) throw new G.GameError('Nimi on jo käytössä tässä huoneessa.');
+    // Kesken pelin tai täyteen huoneeseen liittyvä on katsoja ja pääsee seuraavaan peliin
+    if (r.game || r.seats.length >= 6) {
+      const tok = token();
+      r.spectators.push({ name, token: tok, avatar: body.avatar });
+      r.chatSeq++;
+      r.chat.push({ id: r.chatSeq, name: '👀', text: `${name} liittyi katsojaksi – pääsee mukaan seuraavaan peliin.`, t: Date.now() });
+      broadcast(r);
+      return { room: r.code, token: tok, spectator: true };
+    }
     const tok = token();
     r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar) });
     broadcast(r);
@@ -205,7 +226,26 @@ function handle(body) {
   }
 
   const me = seatOf(r, body.token);
-  if (me < 0) throw new G.GameError('Et ole tässä huoneessa.');
+  if (me < 0) {
+    // katsojan sallitut toiminnot
+    const sp = specOf(r, body.token);
+    if (!sp) throw new G.GameError('Et ole tässä huoneessa.');
+    if (op === 'chat') {
+      const text = String(body.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
+      if (!text) throw new G.GameError('Tyhjä viesti.');
+      if (sp.lastChat && Date.now() - sp.lastChat < 700) throw new G.GameError('Hidasta vähän 🙂');
+      sp.lastChat = Date.now();
+      r.chatSeq++;
+      r.chat.push({ id: r.chatSeq, name: sp.name, text, t: Date.now() });
+      if (r.chat.length > 200) r.chat.shift();
+    } else if (op === 'avatar') {
+      if (HUMAN_AVATARS.includes(body.avatar)) sp.avatar = body.avatar;
+    } else if (op === 'leave') {
+      r.spectators = r.spectators.filter(x => x !== sp);
+    } else throw new G.GameError('Katsojana et voi tehdä tätä – pääset mukaan seuraavaan peliin.');
+    broadcast(r);
+    return { ok: true };
+  }
   const host = isHost(r, me);
   const needHost = () => { if (!host) throw new G.GameError('Vain huoneen luoja voi tehdä tämän.'); };
   const needLobby = () => { if (r.game && r.game.phase !== 'over') throw new G.GameError('Peli on käynnissä.'); };
@@ -254,12 +294,14 @@ function handle(body) {
     }
     case 'start':
       needHost(); needLobby();
+      promoteSpectators(r);
       if (r.seats.length < 3) throw new G.GameError('Tarvitaan vähintään 3 pelaajaa (lisää botteja tarvittaessa).');
       startGame(r);
       break;
     case 'toLobby':
       needHost(); needLobby();
       r.game = null;
+      promoteSpectators(r);
       break;
     case 'botify': { // korvaa poissa oleva pelaaja botilla tai palauta ihmiseksi
       needHost();
@@ -288,6 +330,12 @@ function handle(body) {
       if (s.resigned || g.players[me].out) throw new G.GameError('Et voi luovuttaa nyt.');
       s.resigned = true; s.bot = true;
       G.resign(g, me);
+      break;
+    }
+    case 'unresign': { // palaa peliin luovutuksen jälkeen
+      const s = r.seats[me];
+      if (!s.resigned || !r.game || r.game.phase === 'over') throw new G.GameError('Ei luovutettua peliä.');
+      s.resigned = false; s.bot = false;
       break;
     }
     case 'move':
@@ -356,13 +404,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size });
     if (req.method === 'GET' && url.pathname === '/api/check') {
       const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
-      const ok = r && seatOf(r, url.searchParams.get('token')) >= 0;
+      const ok = r && (seatOf(r, url.searchParams.get('token')) >= 0 || !!specOf(r, url.searchParams.get('token')));
       return json(res, ok ? 200 : 404, { ok: !!ok });
     }
     if (req.method === 'GET' && url.pathname === '/api/events') {
       const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
       const seat = r ? seatOf(r, url.searchParams.get('token')) : -1;
-      if (!r || seat < 0) return json(res, 404, { error: 'Huonetta tai paikkaa ei löytynyt.' });
+      if (!r || (seat < 0 && !specOf(r, url.searchParams.get('token')))) return json(res, 404, { error: 'Huonetta tai paikkaa ei löytynyt.' });
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache',
         Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
