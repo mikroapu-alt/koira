@@ -242,6 +242,18 @@ function handle(body) {
       if (HUMAN_AVATARS.includes(body.avatar)) sp.avatar = body.avatar;
     } else if (op === 'leave') {
       r.spectators = r.spectators.filter(x => x !== sp);
+    } else if (op === 'takeSeat') {
+      // Katsoja jatkaa botin paikalla kesken pelin
+      const i = Number(body.seat), s = r.seats[i], g = r.game;
+      if (!g || g.phase === 'over') throw new G.GameError('Peli ei ole käynnissä.');
+      if (!s || !s.origBot || !s.bot) throw new G.GameError('Vain botin paikan voi ottaa.');
+      if (g.players[i].out) throw new G.GameError('Tämä botti on jo pelannut korttinsa loppuun.');
+      const old = s.name;
+      r.seats[i] = { name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar) };
+      g.players[i].name = sp.name;
+      r.spectators = r.spectators.filter(x => x !== sp);
+      r.chatSeq++;
+      r.chat.push({ id: r.chatSeq, name: '🔄', text: `${sp.name} jatkaa pelaajan ${old} paikalla.`, t: Date.now() });
     } else throw new G.GameError('Katsojana et voi tehdä tätä – pääset mukaan seuraavaan peliin.');
     broadcast(r);
     return { ok: true };
