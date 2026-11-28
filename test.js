@@ -117,7 +117,6 @@ function p2State(hands, trump) {
   G.apply(t, 0, { type: 'play', cards: ['D4'] });
   G.apply(t, 1, { type: 'take' });     // nostaa D4, pöytä tyhjä
   assert.strictEqual(t.turn, 0, 'nostokoira ohitettiin ja uusi tikki alkoi');
-  assert(t.log.some(m => m.includes('ohittaa')));
 }
 
 // --- pöydän kakkosta saa jatkaa suoralla 3-4-5
@@ -138,6 +137,19 @@ function p2State(hands, trump) {
   const t = p2State([['H6', 'C9'], ['H7', 'H8', 'D7'], ['D2']], 'S5');
   G.apply(t, 0, { type: 'play', cards: ['H6'] });
   assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H7', 'H8'] }), /kakkosta/);
+}
+
+// --- nosto tyhjentää pöydän: uusi tikki alkaa, eikä seuraavan aloitus kaadu heti
+{
+  const t = p2State([['D4', 'C9'], ['C7', 'H2'], ['S9', 'H8']], 'S5');
+  G.apply(t, 0, { type: 'play', cards: ['D4'] });
+  G.apply(t, 1, { type: 'take' });            // B nostaa D4, pöytä tyhjä
+  assert.strictEqual(t.turn, 2, 'C aloittaa uuden tikin');
+  assert.strictEqual(t.trick.actions, 0, 'uusi tikki');
+  G.apply(t, 2, { type: 'play', cards: ['H8'] });
+  assert.strictEqual(t.trick.plays.length, 1, 'C:n kortti jää pöytään');
+  assert.strictEqual(t.turn, 0, 'A vastaa C:n korttiin');
+  assert.strictEqual(t.discard, 0, 'mitään ei kaatunut');
 }
 
 // --- virheelliset siirrot

@@ -277,7 +277,8 @@ function p2Action(st, p, a) {
 
 function afterP2(st, p) {
   const t = st.trick;
-  let done = activeCount(st) <= 1 || t.actions >= t.need;
+  // Jos nosto tyhjensi pöydän, tikki päättyy heti ja nostajan jälkeinen aloittaa uuden tikin
+  let done = activeCount(st) <= 1 || t.actions >= t.need || t.plays.length === 0;
   let cur = p;
   while (!done) {
     cur = nextActive(st, cur);
