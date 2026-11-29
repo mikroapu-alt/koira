@@ -44,7 +44,7 @@ function cleanName(s) {
 
 function createRoom() {
   const r = {
-    code: code(), seats: [], game: null, sequences: true, dealer: -1, chat: [], chatSeq: 0, turnLimit: 30, turnTimer: null, turnKey: null, deadline: null,
+    code: code(), seats: [], game: null, sequences: true, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
     scores: {}, clients: new Set(), botTimer: null, touched: Date.now(),
   };
   rooms.set(r.code, r);
@@ -85,7 +85,7 @@ function roomView(r, me, spec) {
       host: isHost(r, me),
       sequences: r.sequences,
       status: r.game ? 'game' : 'lobby',
-      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, connected: s.bot || connected.has(i), host: isHost(r, i) })),
+      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, connected: s.bot || connected.has(i), host: isHost(r, i) })),
       scores: r.scores,
       turnLimit: r.turnLimit,
       lanBase: lanBase(),
@@ -132,7 +132,7 @@ function recordScores(r) {
 
 function startGame(r) {
   // luovuttaneet palaavat pelaajiksi uuteen peliin
-  r.seats.forEach(s => { if (s.resigned) { s.resigned = false; s.bot = false; } });
+  r.seats.forEach(s => { if (s.resigned || s.afk) { s.resigned = false; s.afk = false; s.bot = false; } s.timeouts = 0; });
   // Koiran kosto: viime pelin koira jakaa
   const li = r.lastLoser ? r.seats.findIndex(s => s.name === r.lastLoser) : -1;
   r.dealer = li >= 0 ? li : (r.dealer + 1) % r.seats.length;
@@ -148,6 +148,21 @@ function afterMove(r) {
 }
 
 // Vuoron aikaraja (vain ihmispelaajille)
+function sysChat(r, icon, text) {
+  r.chatSeq++;
+  r.chat.push({ id: r.chatSeq, name: icon, text, t: Date.now() });
+  if (r.chat.length > 200) r.chat.shift();
+}
+
+// Peli pysäytetään kesken ja palataan aulaan (pisteitä ei lasketa)
+function stopGame(r) {
+  clearTimeout(r.turnTimer); r.turnTimer = null; r.turnKey = null; r.deadline = null;
+  clearTimeout(r.autoTimer); r.autoKey = null;
+  clearTimeout(r.botTimer); r.botTimer = null;
+  r.game = null;
+  r.seats.forEach(s => { if (!s.origBot) { s.resigned = false; s.afk = false; s.bot = false; s.timeouts = 0; } });
+}
+
 function scheduleTurnTimer(r) {
   const g = r.game;
   const t = g && g.phase !== 'over' ? g.turn : null;
@@ -164,6 +179,15 @@ function scheduleTurnTimer(r) {
     r.turnTimer = null;
     if (r.turnKey !== key || !r.game || r.game.phase === 'over' || r.game.turn !== t) return;
     try { G.autoMove(r.game, t); } catch (e) { console.error('aikaraja:', e); return; }
+    // Kaksi aikarajan ylitystä peräkkäin: botti ottaa ohjat, kunnes pelaaja palaa
+    const s = r.seats[t];
+    if (s && !s.bot) {
+      s.timeouts = (s.timeouts || 0) + 1;
+      if (s.timeouts >= 2 && !r.game.players[t].out && r.game.phase !== 'over') {
+        s.afk = true; s.bot = true;
+        sysChat(r, '😴', `${s.name} ei ehtinyt vuorollaan – tietokone pelaa, kunnes hän palaa.`);
+      }
+    }
     afterMove(r);
     broadcast(r);
   }, ms);
@@ -339,6 +363,14 @@ function handle(body) {
       if (r.seats.length < 3) throw new G.GameError('Tarvitaan vähintään 3 pelaajaa (lisää botteja tarvittaessa).');
       startGame(r);
       break;
+    case 'stop': {
+      needHost();
+      if (!r.game || r.game.phase === 'over') throw new G.GameError('Peli ei ole käynnissä.');
+      stopGame(r);
+      promoteSpectators(r);
+      sysChat(r, '⏹', `${r.seats[me].name} pysäytti pelin.`);
+      break;
+    }
     case 'toLobby':
       needHost(); needLobby();
       r.game = null;
@@ -350,6 +382,7 @@ function handle(body) {
       const s = r.seats[i];
       if (!s || i === me || s.origBot) throw new G.GameError('Virheellinen paikka.');
       s.bot = !s.bot;
+      if (!s.bot) { s.afk = false; s.timeouts = 0; }
       break;
     }
     case 'chat': {
@@ -373,15 +406,17 @@ function handle(body) {
       G.resign(g, me);
       break;
     }
-    case 'unresign': { // palaa peliin luovutuksen jälkeen
+    case 'unresign': { // palaa peliin luovutuksen tai poissaolon jälkeen
       const s = r.seats[me];
-      if (!s.resigned || !r.game || r.game.phase === 'over') throw new G.GameError('Ei luovutettua peliä.');
-      s.resigned = false; s.bot = false;
+      if (!(s.resigned || s.afk) || !r.game || r.game.phase === 'over') throw new G.GameError('Ei peliä, johon palata.');
+      s.resigned = false; s.afk = false; s.bot = false; s.timeouts = 0;
       break;
     }
     case 'move':
       if (!r.game) throw new G.GameError('Peli ei ole käynnissä.');
+      if (r.seats[me].bot) throw new G.GameError('Tietokone pelaa puolestasi – paina ensin ”Palaa peliin”.');
       G.apply(r.game, me, body.move);
+      r.seats[me].timeouts = 0;
       afterMove(r);
       break;
     default:
