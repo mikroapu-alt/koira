@@ -230,6 +230,8 @@
   .game-mode .actions .slot-hidden { visibility: hidden; pointer-events: none; }
   .game-mode .actions #take { justify-self: end; }
   .game-mode .actions button.cont { background: linear-gradient(#5fd38a, #2fa860); color: #06301a; }
+  .game-mode .actions button.cont:not(.slot-hidden) { animation: contpulse 1.6s ease-in-out infinite; }
+  @keyframes contpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(95,211,138,.0); } 50% { box-shadow: 0 0 0 6px rgba(95,211,138,.45); } }
   .game-mode .actions button small { font-size: .75em; opacity: .85; }
   .game-mode .status { margin: 0; font-size: clamp(20px, 3.2vh, 34px); min-height: 0; }
   .game-mode .actions { margin: 0; }
@@ -337,6 +339,7 @@
   .avatar { position: relative; }
   .zzz { position: absolute; right: -6px; top: -10px; font-size: 18px; animation: zzz 1.6s ease-in-out infinite; pointer-events: none; }
   @keyframes zzz { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .7; } 50% { transform: translateY(-6px) rotate(8deg); opacity: 1; } }
+  @media (max-width: 1420px) { .topbar .roomcode { display: none; } }
   .reactfab { position: fixed; right: 14px; bottom: 76px; z-index: 16; width: 46px; height: 46px; border-radius: 50%; padding: 0; font-size: 22px;
     background: rgba(43,29,16,.92); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 4px 14px rgba(0,0,0,.5); min-height: 0; }
   .stopbtn { color: #ffb4a6 !important; }
@@ -941,20 +944,30 @@ function renderGame(conn) {
 
   // Toiminnot
   // Napit kiinteillä paikoilla: [Pelaa] [Riskeeraa / Jatka suoraa] [Nosta] – piilotettu nappi pitää paikkansa
-  let contRun = null, contLabel = 'Jatka suoraa';
-  if (myTurn && g.phase === 'p2' && g.sequences && t && t.plays.length && !topIsTwo) {
-    // kakkosesta alkava valttisuora muun maan päälle
-    const l = t.plays[t.plays.length - 1].cards, topC2 = l[l.length - 1], T = g.trump.s;
-    if (topC2.s !== T) {
-      const run = [];
-      for (let r = 2; ; r++) { const c = g.hand.find(x => x.s === T && x.r === r); if (!c) break; run.push(c); }
-      if (run.length >= 2) { contRun = run; contLabel = 'Valttisuora'; }
+  // Suoraehdotus: aina kun suoran voi pelata, nappi ehdottaa sitä
+  let contRun = null, contLabel = 'Suora';
+  const runFrom = (suit, from) => { const run = []; for (let r = from; ; r++) { const c = g.hand.find(x => x.s === suit && x.r === r); if (!c) break; run.push(c); } return run; };
+  if (myTurn && g.phase === 'p2' && g.sequences && !g.mustTake) {
+    const T = g.trump.s;
+    if (t && t.plays.length) {
+      // 1) jatka pöydän kakkosesta alkavaa suoraa
+      if (chain) { const run = runFrom(chain.s, chain.r + 1); if (run.length >= 2) contRun = run; }
+      // 2) kakkosesta alkava valttisuora muun maan päälle
+      if (!contRun) {
+        const l = t.plays[t.plays.length - 1].cards, topC2 = l[l.length - 1];
+        if (topC2.s !== T) { const run = runFrom(T, 2); if (run.length >= 2) { contRun = run; contLabel = 'Valttisuora'; } }
+      }
+    } else {
+      // 3) tikin aloitus: pisin kakkosesta alkava suora (valtti vasta viimeisenä)
+      let best = null;
+      for (const su of ['S', 'H', 'D', 'C']) {
+        const run = runFrom(su, 2);
+        if (run.length < 2) continue;
+        const score = run.length + (su === T ? -0.5 : 0);
+        if (!best || score > best.score) best = { run, score, trump: su === T };
+      }
+      if (best) { contRun = best.run; if (best.trump) contLabel = 'Valttisuora'; }
     }
-  }
-  if (myTurn && topIsTwo) {
-    const run = [];
-    for (let r = chain.r + 1; ; r++) { const c = g.hand.find(x => x.s === chain.s && x.r === r); if (!c) break; run.push(c); }
-    if (run.length >= 2) contRun = run;
   }
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
   let actions = '';
