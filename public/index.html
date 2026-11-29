@@ -944,29 +944,21 @@ function renderGame(conn) {
 
   // Toiminnot
   // Napit kiinteillä paikoilla: [Pelaa] [Riskeeraa / Jatka suoraa] [Nosta] – piilotettu nappi pitää paikkansa
-  // Suoraehdotus: aina kun suoran voi pelata, nappi ehdottaa sitä
+  // Suoraehdotus: aina kun suoran voi pelata, nappi ehdottaa sitä (valttisuoraa ei koskaan ehdoteta)
   let contRun = null, contLabel = 'Suora';
   const runFrom = (suit, from) => { const run = []; for (let r = from; ; r++) { const c = g.hand.find(x => x.s === suit && x.r === r); if (!c) break; run.push(c); } return run; };
   if (myTurn && g.phase === 'p2' && g.sequences && !g.mustTake) {
     const T = g.trump.s;
     if (t && t.plays.length) {
-      // 1) jatka pöydän kakkosesta alkavaa suoraa
-      if (chain) { const run = runFrom(chain.s, chain.r + 1); if (run.length >= 2) contRun = run; }
-      // 2) kakkosesta alkava valttisuora muun maan päälle
-      if (!contRun) {
-        const l = t.plays[t.plays.length - 1].cards, topC2 = l[l.length - 1];
-        if (topC2.s !== T) { const run = runFrom(T, 2); if (run.length >= 2) { contRun = run; contLabel = 'Valttisuora'; } }
-      }
+      // jatka pöydän kakkosesta alkavaa suoraa
+      if (chain && chain.s !== T) { const run = runFrom(chain.s, chain.r + 1); if (run.length >= 2) contRun = run; }
     } else {
-      // 3) tikin aloitus: pisin kakkosesta alkava suora (valtti vasta viimeisenä)
-      let best = null;
+      // tikin aloitus: pisin kakkosesta alkava suora
       for (const su of ['S', 'H', 'D', 'C']) {
+        if (su === T) continue;
         const run = runFrom(su, 2);
-        if (run.length < 2) continue;
-        const score = run.length + (su === T ? -0.5 : 0);
-        if (!best || score > best.score) best = { run, score, trump: su === T };
+        if (run.length >= 2 && (!contRun || run.length > contRun.length)) contRun = run;
       }
-      if (best) { contRun = best.run; if (best.trump) contLabel = 'Valttisuora'; }
     }
   }
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
