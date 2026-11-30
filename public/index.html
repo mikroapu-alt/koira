@@ -344,6 +344,30 @@
     background: rgba(43,29,16,.92); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 4px 14px rgba(0,0,0,.5); min-height: 0; }
   body.chatopen .reactfab { display: none; }
   .stopbtn { color: #ffb4a6 !important; }
+  .loggedin { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: rgba(255,210,87,.1); border: 1px solid rgba(255,210,87,.3); border-radius: 12px; padding: 10px 14px; font-size: 18px; }
+  .linkbtn { background: none; border: 0; box-shadow: none; color: var(--gold); padding: 6px 0 0; font-size: 15px; text-decoration: underline; min-height: 0; cursor: pointer; }
+  .lbl { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-weight: 700; }
+  .loginpanel { max-width: 420px; width: calc(100vw - 32px); }
+  .statspanel { max-width: 880px; width: calc(100vw - 24px); max-height: 90vh; overflow: auto; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { background: rgba(255,255,255,.08); color: var(--ink); box-shadow: none; padding: 7px 14px; font-size: 16px; }
+  .tabs button.on { background: var(--gold); color: #2a1a0c; }
+  .sh { margin: 14px 0 6px; color: var(--gold); font-size: 17px; }
+  .stiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .stile { background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 12px; }
+  .stile .sv { font-size: 26px; font-weight: 900; color: #fff; }
+  .stile .sl { font-size: 14px; color: var(--muted); }
+  .stile .ss { font-size: 13px; color: var(--gold); margin-top: 2px; }
+  .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .board { background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 14px; }
+  .board h4 { margin: 0 0 6px; font-size: 15px; color: var(--gold); }
+  .board ol { margin: 0; padding-left: 22px; }
+  .board li { padding: 2px 0; }
+  .board li b { float: right; margin-left: 8px; }
+  .board li::marker { color: var(--muted); }
+  .board a { color: var(--ink); text-decoration: none; }
+  .board a:hover { text-decoration: underline; }
+  .small { font-size: 13px; }
   .takebtn { padding: 5px 12px !important; font-size: 15px !important; min-height: 0 !important; }
   .minis { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 5px; max-width: 260px; }
   .mini { display: inline-flex; align-items: center; gap: 1px; background: var(--card); color: var(--black); border-radius: 4px; padding: 1px 4px; font-size: 13px; font-weight: 800; line-height: 1.3; }
@@ -620,6 +644,96 @@ function cardHTML(c, extra = '') {
 const cname = c => (RANK[c.r] || c.r) + SUIT[c.s];
 
 // ---------------------------------------------------------------- aloitus
+// ================= tunnukset ja tilastot =================
+let auth = (() => { try { return JSON.parse(localStorage.getItem('koira:auth')); } catch { return null; } })();
+function setAuth(a) { auth = a; if (a) localStorage.setItem('koira:auth', JSON.stringify(a)); else localStorage.removeItem('koira:auth'); }
+async function authApi(op, extra) {
+  try {
+    const res = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, ...extra }) });
+    const j = await res.json();
+    if (!res.ok) { toast(j.error || 'Virhe'); play('error'); return null; }
+    return j;
+  } catch { toast('Ei yhteyttä palvelimeen.'); return null; }
+}
+// tarkistetaan istunto taustalla
+if (auth) authApi('auth.check', { session: auth.session }).then(j => { if (j && !j.ok) { setAuth(null); if (!roomCode || !data) renderHome(); } });
+
+function overlay(html, cls = '') {
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="panel ${cls}">${html}</div>`;
+  o.onclick = e => { if (e.target === o || e.target.closest('[data-close]')) o.remove(); };
+  document.body.appendChild(o);
+  return o;
+}
+function showLogin() {
+  const pre = (document.getElementById('name') || {}).value || localStorage.getItem('koira:name') || '';
+  const o = overlay(`<h2 style="margin-top:0">🔑 Tunnus</h2>
+    <p class="muted" style="margin-top:0">Kirjautuneena pelisi tallentuvat kaikkien aikojen tilastoihin. Ilman tunnusta voi pelata kuten ennenkin.</p>
+    <label class="lbl">Nimimerkki<input type="text" id="lgName" maxlength="16" value="${esc(pre)}" autocomplete="username"></label>
+    <label class="lbl">PIN-koodi (4 numeroa)<input type="password" id="lgPin" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="••••"></label>
+    <div class="row" style="margin-top:14px"><button id="lgIn">Kirjaudu</button><button id="lgNew" class="ghost">Luo uusi tunnus</button><span class="grow"></span><button class="ghost small" data-close>Peruuta</button></div>
+    <p class="muted small" style="margin-bottom:0">Muista PIN-koodisi – sitä ei voi palauttaa.</p>`, 'loginpanel');
+  const go = async op => {
+    const name = o.querySelector('#lgName').value.trim(), pin = o.querySelector('#lgPin').value.trim();
+    if (!name) return toast('Anna nimimerkki.');
+    if (!/^\d{4}$/.test(pin)) return toast('PIN-koodissa pitää olla 4 numeroa.');
+    const j = await authApi(op, { name, pin });
+    if (!j) return;
+    setAuth({ name: j.name, session: j.session });
+    localStorage.setItem('koira:name', j.name);
+    o.remove();
+    toast(op === 'auth.register' ? `Tunnus luotu – tervetuloa ${j.name}! ⭐` : `Tervetuloa takaisin ${j.name}! ⭐`);
+    if (!data) renderHome();
+  };
+  o.querySelector('#lgIn').onclick = () => go('auth.login');
+  o.querySelector('#lgNew').onclick = () => go('auth.register');
+  o.querySelector('#lgPin').onkeydown = e => { if (e.key === 'Enter') go('auth.login'); };
+  setTimeout(() => o.querySelector(pre ? '#lgPin' : '#lgName').focus(), 50);
+}
+const fmtMs = ms => { if (!ms) return '–'; const m = Math.floor(ms / 60000), sec = Math.round(ms % 60000 / 1000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m}:${String(sec).padStart(2, '0')}`; };
+const pct = (a, b) => b ? Math.round(100 * a / b) + ' %' : '–';
+function statsTiles(st) {
+  if (!st || !st.games) return '<p class="muted">Ei vielä yhtään tallennettua peliä. Pelaa kirjautuneena, niin tilastot alkavat kertyä!</p>';
+  const T = (icon, label, v, sub = '') => `<div class="stile"><div class="sv">${v}</div><div class="sl">${icon} ${label}</div>${sub ? `<div class="ss">${sub}</div>` : ''}</div>`;
+  return `<h3 class="sh">Yleiset</h3><div class="stiles">
+      ${T('🎮', 'Pelejä', st.games)}${T('🏆', 'Voittoja', st.wins, pct(st.wins, st.games))}${T('🐕', 'Koirana', st.dogs, pct(st.dogs, st.games))}
+      ${T('📊', 'Keskisijoitus', (st.placeSum / st.games).toFixed(2))}${T('⭐', 'Pisteet', st.points)}
+      ${T('🔥', 'Pisin voittoputki', st.bestWinStreak, st.winStreak ? `nyt ${st.winStreak}` : '')}${T('🐶', 'Pisin koiraputki', st.bestDogStreak, st.dogStreak ? `nyt ${st.dogStreak}` : '')}
+      ${T('⚡', 'Nopein voitto', fmtMs(st.fastestWin))}${T('⏱️', 'Peliaika yhteensä', fmtMs(st.playMs))}</div>
+    <h3 class="sh">Keräysvaihe</h3><div class="stiles">
+      ${T('🃏', 'Eniten kerätty', st.p1CardsBest, 'korttia yhdessä pelissä')}${T('📦', 'Keskimäärin kerätty', (st.p1CardsTotal / st.games).toFixed(1))}
+      ${T('✋', 'Voitetut tikit', st.p1Wins)}${T('⚔️', 'Voitetut sodat', st.warsWon)}${T('🎲', 'Riskeeraukset', st.risks, st.risks ? `onnistui ${pct(st.riskWins, st.risks)}` : '')}</div>
+    <h3 class="sh">Pelivaihe</h3><div class="stiles">
+      ${T('🖐️', 'Eniten kädessä', st.maxHand, 'korttia kerralla')}${T('🧹', 'Suurin nosto', st.biggestTake)}${T('🧲', 'Nostetut yhteensä', st.cardsTaken, `${st.takes} nostoa`)}
+      ${T('💥', 'Kaadot', st.discards)}${T('🎯', 'Suorat', st.runs, st.longestRun ? `pisin ${st.longestRun}` : '')}${T('♦️', 'Valttilyönnit', st.trumps)}</div>
+    <p class="muted small">Ensimmäinen peli ${new Date(st.first).toLocaleDateString('fi-FI')}, viimeisin ${new Date(st.last).toLocaleDateString('fi-FI')}.</p>`;
+}
+async function showStats(tab, who) {
+  tab = tab || (auth ? 'me' : 'board');
+  const o = overlay(`<div class="row" style="margin-bottom:10px"><h2 style="margin:0">📊 Tilastot</h2><span class="grow"></span><button class="ghost small" data-close>✕</button></div>
+    <div class="tabs"><button data-tab="me" class="${tab === 'me' ? 'on' : ''}">${who ? esc(who) : 'Omat'}</button><button data-tab="board" class="${tab === 'board' ? 'on' : ''}">🏆 Ennätykset</button></div>
+    <div id="statsBody" class="muted" style="margin-top:12px">Ladataan…</div>`, 'statspanel');
+  o.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { o.remove(); showStats(b.dataset.tab, b.dataset.tab === 'me' ? who : null); });
+  const body = o.querySelector('#statsBody');
+  if (tab === 'me') {
+    if (!who && !auth) { body.innerHTML = `<p>Kirjaudu sisään, niin pelisi tallentuvat tilastoihin.</p><button id="stLogin">🔑 Kirjaudu tai luo tunnus</button>`; body.querySelector('#stLogin').onclick = () => { o.remove(); showLogin(); }; return; }
+    const j = who ? await authApi('stats.player', { name: who }) : await authApi('stats.me', { session: auth.session });
+    if (!j) { o.remove(); return; }
+    body.classList.remove('muted');
+    body.innerHTML = `<h3 style="margin-top:0">${who ? '' : '⭐ '}${esc(j.name)}</h3>` + statsTiles(j.stats);
+  } else {
+    const j = await authApi('stats.board', {});
+    if (!j) { o.remove(); return; }
+    body.classList.remove('muted');
+    const val = (l, v) => l.unit === 'ms' ? fmtMs(v) : l.unit === '%' ? v + ' %' : v;
+    body.innerHTML = j.players ? `<div class="boards">${j.lists.filter(l => l.items.length).map(l => `<div class="board"><h4>${l.title}</h4><ol>${l.items.map(x =>
+      `<li><a href="#" data-who="${esc(x.name)}">${esc(x.name)}</a><b>${val(l, x.v)}</b></li>`).join('')}</ol></div>`).join('')}</div>`
+      : '<p class="muted">Ei vielä tilastoja. Kirjaudu ja pelaa, niin pääset listoille!</p>';
+    body.querySelectorAll('[data-who]').forEach(a => a.onclick = e => { e.preventDefault(); o.remove(); showStats('me', a.dataset.who); });
+  }
+}
+
 function renderHome() {
   data = null; fxSeen = null; dropFab(); updateMusic(); updateChat();
   $app.className = 'wrap home-mode';
@@ -628,17 +742,20 @@ function renderHome() {
     ${logoHTML('logo')}
     <div class="box">
       <div class="muted tagline">Suomalainen korttipeli verkossa, 3–6 pelaajaa. Viimeinen, jolle jää kortteja, on koira.</div>
-      <div><h2 style="margin-bottom:8px">Nimesi</h2>
-        <input type="text" id="name" maxlength="16" placeholder="esim. Pekka" value="${esc(name)}"></div>
+      ${auth ? `<div class="loggedin"><span>⭐ Kirjautunut: <b>${esc(auth.name)}</b></span><button id="logout" class="ghost small">Kirjaudu ulos</button></div>`
+        : `<div><h2 style="margin-bottom:8px">Nimesi</h2>
+        <input type="text" id="name" maxlength="16" placeholder="esim. Pekka" value="${esc(name)}">
+        <button id="loginBtn" class="linkbtn">🔑 Kirjaudu tai luo tunnus – tilastot talteen</button></div>`}
       ${roomCode ? `<button id="joinUrl" class="bigbtn">Liity huoneeseen ${esc(roomCode)}</button><div class="or">tai</div>` : ''}
       <button id="create" class="bigbtn ${roomCode ? 'ghost' : ''}">Luo uusi huone</button>
       <div class="or">tai liity koodilla</div>
       <div class="row" style="flex-wrap:nowrap"><input type="text" id="code" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:6px;text-align:center">
         <button id="join" class="ghost">Liity</button></div>
       <div id="roomList" class="roomlist" hidden></div>
-      <button id="rulesBtn" class="ghost small" style="align-self:center">📖 Säännöt</button>
+      <div class="row" style="justify-content:center"><button id="rulesBtn" class="ghost small">📖 Säännöt</button><button id="statsBtn" class="ghost small">📊 Tilastot</button></div>
     </div></div>`;
   const getName = () => {
+    if (auth) return auth.name;
     const n = document.getElementById('name').value.trim();
     if (!n) { toast('Kirjoita ensin nimesi.'); document.getElementById('name').focus(); return null; }
     localStorage.setItem('koira:name', n); return n;
@@ -646,12 +763,12 @@ function renderHome() {
   const join = async code => {
     const n = getName(); if (!n) return;
     roomCode = code.toUpperCase();
-    const j = await api('join', { name: n, room: roomCode, token: localStorage.getItem('koira:' + roomCode), avatar: localStorage.getItem('koira:avatar') || undefined });
+    const j = await api('join', { name: n, room: roomCode, token: localStorage.getItem('koira:' + roomCode), avatar: localStorage.getItem('koira:avatar') || undefined, auth: auth ? auth.session : undefined });
     if (j) enterRoom(j.room, j.token);
   };
   document.getElementById('create').onclick = async () => {
     const n = getName(); if (!n) return;
-    const j = await api('create', { name: n, avatar: localStorage.getItem('koira:avatar') || undefined });
+    const j = await api('create', { name: n, avatar: localStorage.getItem('koira:avatar') || undefined, auth: auth ? auth.session : undefined });
     if (j) enterRoom(j.room, j.token);
   };
   document.getElementById('join').onclick = () => {
@@ -660,7 +777,12 @@ function renderHome() {
     join(c);
   };
   document.getElementById('code').onkeydown = e => { if (e.key === 'Enter') document.getElementById('join').click(); };
-  document.getElementById('name').onkeydown = e => { if (e.key === 'Enter') (document.getElementById('joinUrl') || document.getElementById('create')).click(); };
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  on('loginBtn', () => showLogin());
+  on('logout', async () => { await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'auth.logout', session: auth.session }) }).catch(() => {}); setAuth(null); renderHome(); });
+  on('statsBtn', () => showStats());
+  const nameEl = document.getElementById('name');
+  if (nameEl) nameEl.onkeydown = e => { if (e.key === 'Enter') (document.getElementById('joinUrl') || document.getElementById('create')).click(); };
   const ju = document.getElementById('joinUrl'); if (ju) ju.onclick = () => join(roomCode);
   document.getElementById('rulesBtn').onclick = showRules;
   document.getElementById('roomList').onclick = e => {
@@ -787,7 +909,7 @@ function renderLobby(conn) {
         <h2>Pelaajat (${R.seats.length}/6)</h2>
         ${R.seats.map((s, i) => `<div class="seat"><span class="dot ${s.connected ? '' : 'off'}"></span>
           ${i === R.you ? `<button class="avbtn" id="pickFace" title="Vaihda naama">${avatarHTML(i, 'lobby')}<span>vaihda</span></button>` : avatarHTML(i, 'lobby')}
-          <b>${esc(s.name)}</b>${R.lastLoser === s.name ? ' <span title="Viime pelin koira">🐕</span>' : ''} ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
+          <b>${esc(s.name)}</b>${s.acc ? ' <span title="Kirjautunut – tilastot tallentuvat">⭐</span>' : ''}${R.lastLoser === s.name ? ' <span title="Viime pelin koira">🐕</span>' : ''} ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
           <span class="grow"></span>
           ${R.host && i !== R.you ? `<button class="small ghost" data-remove="${i}">Poista</button>` : ''}</div>`).join('')}
         ${R.spectators && R.spectators.length ? `<div class="muted" style="margin-top:8px">👀 Katsojat (pääsevät seuraavaan peliin): ${R.spectators.map(esc).join(', ')}</div>` : ''}
@@ -811,7 +933,7 @@ function renderLobby(conn) {
             <select id="turnLimit" ${R.host ? '' : 'disabled'}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
           <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Herjat</span>
             <select id="taunts" ${R.host ? '' : 'disabled'}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <div style="margin-top:12px"><button class="ghost small" id="rulesBtn">📖 Säännöt</button></div>
+          <div style="margin-top:12px" class="row"><button class="ghost small" id="rulesBtn">📖 Säännöt</button><button class="ghost small" id="statsBtnL">📊 Tilastot</button></div>
         </div>
         ${scoresHTML()}
       </div>
@@ -824,6 +946,7 @@ function renderLobby(conn) {
   on('addBot', () => api('addBot'));
   on('start', () => api('start'));
   on('rulesBtn', showRules);
+  on('statsBtnL', () => showStats());
   on('pickFace', showFacePicker);
   on('leave', () => leaveRoom('Poistutaanko huoneesta?'));
   const seq = document.getElementById('seq');
