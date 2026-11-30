@@ -340,8 +340,9 @@
   .zzz { position: absolute; right: -6px; top: -10px; font-size: 18px; animation: zzz 1.6s ease-in-out infinite; pointer-events: none; }
   @keyframes zzz { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .7; } 50% { transform: translateY(-6px) rotate(8deg); opacity: 1; } }
   @media (max-width: 1420px) { .topbar .roomcode { display: none; } }
-  .reactfab { position: fixed; right: 14px; bottom: 76px; z-index: 16; width: 46px; height: 46px; border-radius: 50%; padding: 0; font-size: 22px;
+  .reactfab { position: fixed; right: 14px; bottom: 84px; z-index: 16; width: 46px; height: 46px; border-radius: 50%; padding: 0; font-size: 22px;
     background: rgba(43,29,16,.92); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 4px 14px rgba(0,0,0,.5); min-height: 0; }
+  body.chatopen .reactfab { display: none; }
   .stopbtn { color: #ffb4a6 !important; }
   .takebtn { padding: 5px 12px !important; font-size: 15px !important; min-height: 0 !important; }
   .minis { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 5px; max-width: 260px; }
@@ -723,7 +724,7 @@ function rulesHTML(open) {
       <li><b>Vaihe 1 (keräys):</b> jokainen pelaa vuorollaan yhden kortin, maalla ei ole väliä. Isoin vie kaikki tikin kortit (ässä isoin). Kortin voi myös <i>riskeerata</i> suoraan pakasta.</li>
       <li><b>Sota:</b> jos suurin kortti on tasan usealla, he pelaavat uudet kortit ja isoin vie kaiken.</li>
       <li><b>Valtti:</b> pakan viimeinen kortti. Sen saaja pitää sen piilossa, ja maa paljastuu vaiheen 2 alussa.</li>
-      <li><b>Vaihe 1 päättyy</b> heti, kun jonkun kortit loppuvat. Pöydällä olevat kortit (myös sodassa) palautuvat omistajilleen.</li>
+      <li><b>Vaihe 1 päättyy</b>, kun jonkun kortit loppuvat. Viimeinen erä pelataan silti loppuun, ja voittaja vie kasan. Jos se menee tasan eikä jollain ole kortteja sotaan, pöydän kortit palautuvat omistajilleen.</li>
       <li><b>Vaihe 2 (eroon korteista):</b> vaiheessa 1 voitetut kortit ja kädessä olleet kortit ovat uusi käsi. Valttikortin saajasta seuraava aloittaa. Pöydän kortti lyödään saman maan isommalla tai valtilla (valttia saa käyttää aina). Valtti lyödään vain isommalla valtilla.</li>
       <li><b>Suorat:</b> tikin voi aloittaa saman maan suoralla, joka alkaa aina kakkosesta (esim. 2♥ 3♥ 4♥). Suora lyödään yhdellä kortilla, joka on isompi kuin suoran ylin kortti, tai valtilla.</li>
       <li><b>Valttisuora:</b> kakkosesta alkavalla valttisuoralla saa aloittaa tikin tai lyödä minkä tahansa muun maan kortin.</li>
@@ -877,7 +878,7 @@ function renderGame(conn) {
       <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}${R.lastLoser === p.name ? ' <span title="Viime pelin koira">🐕</span>' : ''}</div>
       <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}${g.phase === 'p1' && !phone ? ` · ${p.won} kerätty` : ''}${g.phase === 'p1' && phone ? hpileHTML(p.won) : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
-      ${spect && R.spectator && seat.origBot && seat.bot && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
+      ${spect && R.spectator && seat.bot && (seat.origBot || seat.resigned) && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
       ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div>
       ${g.phase === 'p1' && !phone ? pileHTML(p.won) : ''}</div>`;
   }).join('');
@@ -997,7 +998,7 @@ function renderGame(conn) {
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
     <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
     <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
-    ${spect ? `<div class="mebar muted">👀 Katsot peliä ja näet kaikkien kortit. Voit ottaa botin paikan (🙋) tai tulla mukaan seuraavaan peliin.</div>` : `<div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(myP.won, true) : ''}<b class="${mySeat.resigned ? 'resigned' : ''}">${mySeat.resigned ? '<span class="rx">✕</span>' : ''}${esc(myP.name)}${R.lastLoser === myP.name ? ' 🐕' : ''}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${myP.won} kerätty` : ''}</span>
+    ${spect ? `<div class="mebar muted">👀 Katsot peliä ja näet kaikkien kortit. Voit ottaa botin tai luovuttaneen paikan (🙋) tai tulla mukaan seuraavaan peliin.</div>` : `<div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(myP.won, true) : ''}<b class="${mySeat.resigned ? 'resigned' : ''}">${mySeat.resigned ? '<span class="rx">✕</span>' : ''}${esc(myP.name)}${R.lastLoser === myP.name ? ' 🐕' : ''}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${myP.won} kerätty` : ''}</span>
       ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>`}
     ${over}`;
   fitGame(g.hand);
@@ -1630,7 +1631,7 @@ let chatSeen = Number(localStorage.getItem('koira:chatSeen:' + roomCode) || 0), 
   b.onclick = () => sendChat(q); document.getElementById('chatQuick').appendChild(b);
 });
 function setChatOpen(open) {
-  chatOpen = open; chatPanel.classList.toggle('hidden', !open);
+  chatOpen = open; chatPanel.classList.toggle('hidden', !open); document.body.classList.toggle('chatopen', open);
   if (open) { markChatSeen(); chatMsgs.scrollTop = chatMsgs.scrollHeight; if (matchMedia('(pointer:fine)').matches) chatInput.focus(); }
   updateChat();
 }
