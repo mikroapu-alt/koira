@@ -284,9 +284,11 @@ function handle(body) {
       // Katsoja jatkaa botin paikalla kesken pelin
       const i = Number(body.seat), s = r.seats[i], g = r.game;
       if (!g || g.phase === 'over') throw new G.GameError('Peli ei ole käynnissä.');
-      if (!s || !s.origBot || !s.bot) throw new G.GameError('Vain botin paikan voi ottaa.');
-      if (g.players[i].out) throw new G.GameError('Tämä botti on jo pelannut korttinsa loppuun.');
+      if (!s || !s.bot || !(s.origBot || s.resigned)) throw new G.GameError('Vain botin tai luovuttaneen pelaajan paikan voi ottaa.');
+      if (g.players[i].out) throw new G.GameError('Tämä pelaaja on jo pelannut korttinsa loppuun.');
       const old = s.name;
+      // luovuttanut ihminen siirtyy katsojaksi
+      if (!s.origBot) r.spectators.push({ name: s.name, token: s.token, avatar: s.avatar });
       r.seats[i] = { name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar) };
       g.players[i].name = sp.name;
       r.spectators = r.spectators.filter(x => x !== sp);

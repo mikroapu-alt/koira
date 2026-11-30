@@ -236,20 +236,66 @@ function p2State(hands, trump) {
   assert.strictEqual(t.discard, 0, 'ei kaatunut');
 }
 
-// --- vaihe 1 päättyy heti, kun jonkun kortit loppuvat; pöydän kortit palautuvat omistajille
+// --- viimeinen erä: viimeisen kortin jälkeen tikki pelataan loppuun, voittaja vie kasan, sitten vaihe 2
 {
   const t = G.newGame(['A', 'B', 'C'], { rnd: rng(33) });
   t.deck = []; t.trump = C('S5'); t.trumpHolder = 1;
   t.players[0].hand = [C('H9')]; t.players[1].hand = [C('D4'), C('C7')]; t.players[2].hand = [C('H3'), C('D10')];
   t.players.forEach(p => { p.won = []; });
-  t.trick = { order: [1, 2, 0], plays: [], rounds: [], pot: [] }; t.turn = 1;
+  t.trick = { order: [0, 1, 2], plays: [], rounds: [], pot: [] }; t.turn = 0;
+  G.apply(t, 0, { type: 'play', card: 'H9' });   // A:n viimeinen kortti – tikki jatkuu
+  assert.strictEqual(t.phase, 'p1', 'tikki pelataan loppuun');
   G.apply(t, 1, { type: 'play', card: 'D4' });
   G.apply(t, 2, { type: 'play', card: 'H3' });
-  G.apply(t, 0, { type: 'play', card: 'H9' });   // A:n viimeinen kortti -> vaihe 2
   assert.strictEqual(t.phase, 'p2');
-  assert.deepStrictEqual(t.players[0].hand.map(c => c.id), ['H9'], 'A sai korttinsa takaisin');
-  assert.deepStrictEqual(t.players[1].hand.map(c => c.id).sort(), ['C7', 'D4', 'S5'], 'B: oma kortti + käsi + valtti');
-  assert.deepStrictEqual(t.players[2].hand.map(c => c.id).sort(), ['D10', 'H3']);
+  assert.deepStrictEqual(t.players[0].hand.map(c => c.id).sort(), ['D4', 'H3', 'H9'], 'A voitti viimeisen erän');
+  assert.deepStrictEqual(t.players[1].hand.map(c => c.id).sort(), ['C7', 'S5'], 'B: käsi + valtti');
+  assert.strictEqual(t.turn, 2, 'valtin saajan jälkeinen aloittaa');
+}
+// --- kaikilla yksi kortti: kaikki lyödään, voittaja vie
+{
+  const t = G.newGame(['A', 'B', 'C'], { rnd: rng(34) });
+  t.deck = []; t.trump = C('S5'); t.trumpHolder = 0;
+  t.players[0].hand = [C('H9')]; t.players[1].hand = [C('D13')]; t.players[2].hand = [C('H3')];
+  t.players.forEach((p, i) => { p.won = [C(['C2', 'C3', 'C4'][i])]; });
+  t.trick = { order: [0, 1, 2], plays: [], rounds: [], pot: [] }; t.turn = 0;
+  G.apply(t, 0, { type: 'play', card: 'H9' });
+  G.apply(t, 1, { type: 'play', card: 'D13' });
+  assert.strictEqual(t.phase, 'p1');
+  G.apply(t, 2, { type: 'play', card: 'H3' });
+  assert.strictEqual(t.phase, 'p2');
+  assert.deepStrictEqual(t.players[1].hand.map(c => c.id).sort(), ['C3', 'D13', 'H3', 'H9'], 'B voitti viimeisen erän');
+}
+// --- viimeisessä erässä tasapeli, eikä sotaan ole kortteja: pöydän kortit palautetaan omistajille
+{
+  const t = G.newGame(['A', 'B', 'C'], { rnd: rng(35) });
+  t.deck = []; t.trump = C('S5'); t.trumpHolder = 0;
+  t.players[0].hand = [C('H9')]; t.players[1].hand = [C('D9'), C('C7')]; t.players[2].hand = [C('H3')];
+  t.players.forEach(p => { p.won = []; });
+  t.trick = { order: [0, 1, 2], plays: [], rounds: [], pot: [] }; t.turn = 0;
+  G.apply(t, 0, { type: 'play', card: 'H9' });
+  G.apply(t, 1, { type: 'play', card: 'D9' });
+  G.apply(t, 2, { type: 'play', card: 'H3' });   // A ja B tasan, A:lla ei kortteja sotaan
+  assert.strictEqual(t.phase, 'p2');
+  assert.deepStrictEqual(t.players[0].hand.map(c => c.id).sort(), ['H9', 'S5'], 'A: oma kortti takaisin + valtti');
+  assert.deepStrictEqual(t.players[1].hand.map(c => c.id).sort(), ['C7', 'D9']);
+  assert.deepStrictEqual(t.players[2].hand.map(c => c.id), ['H3']);
+}
+// --- viimeisessä erässä tasapeli ja molemmilla kortteja: sota pelataan
+{
+  const t = G.newGame(['A', 'B', 'C'], { rnd: rng(36) });
+  t.deck = []; t.trump = C('S5'); t.trumpHolder = 0;
+  t.players[0].hand = [C('H9'), C('C8')]; t.players[1].hand = [C('D9'), C('C7')]; t.players[2].hand = [C('H3')];
+  t.players.forEach(p => { p.won = []; });
+  t.trick = { order: [2, 0, 1], plays: [], rounds: [], pot: [] }; t.turn = 2;
+  G.apply(t, 2, { type: 'play', card: 'H3' });   // C:n viimeinen
+  G.apply(t, 0, { type: 'play', card: 'H9' });
+  G.apply(t, 1, { type: 'play', card: 'D9' });   // sota A–B
+  assert.strictEqual(t.phase, 'p1');
+  G.apply(t, 0, { type: 'play', card: 'C8' });
+  G.apply(t, 1, { type: 'play', card: 'C7' });
+  assert.strictEqual(t.phase, 'p2');
+  assert.deepStrictEqual(t.players[0].hand.map(c => c.id).sort(), ['C7', 'C8', 'D9', 'H3', 'H9', 'S5'], 'A voitti sodan (+ valtti)');
 }
 // --- automaattinen nosto: canBeat
 {
@@ -281,6 +327,8 @@ function p2State(hands, trump) {
   t.players.forEach(p => { p.won = []; });
   t.trick = { order: [0, 1, 2], plays: [], rounds: [], pot: [] }; t.turn = 0;
   G.apply(t, 0, { type: 'play', card: 'H9' });
+  G.apply(t, 1, { type: 'play', card: 'D4' });
+  G.apply(t, 2, { type: 'play', card: 'H3' });
   assert.strictEqual(t.phase, 'p2');
   assert.strictEqual(t.turn, 2, 'valtinsaajasta (B) seuraava eli C aloittaa');
 }

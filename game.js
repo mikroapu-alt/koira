@@ -106,11 +106,7 @@ function p1Action(st, p, a) {
     card = pl.hand.splice(idx, 1)[0];
     log(st, `${pl.name} pelasi ${cardName(card)}`);
     drawOne(st, p); // uusi kortti käteen heti pelaamisen jälkeen
-    if (pl.hand.length === 0 && st.deck.length === 0) {
-      t.plays.push({ p, cards: [card] });
-      ev(st, { type: 'play', p, cards: [card] });
-      return endPhase1(st, p);
-    }
+    // Viimeinen kortti: tikki pelataan silti loppuun (viimeinen erä)
   } else fail('Tuntematon siirto.');
 
   t.plays.push({ p, cards: [card], risk: a.type === 'risk' || undefined });
@@ -124,6 +120,8 @@ function p1Action(st, p, a) {
   let winner;
   if (tied.length > 1) {
     const cont = tied.filter(i => canPlayP1(st, i));
+    // Tasapeli, mutta jonkun kortit ovat loppuneet: pöydän kortit palautetaan ja vaihe 2 alkaa
+    if (cont.length < tied.length) return endPhase1(st, tied.find(i => !canPlayP1(st, i)), true);
     if (cont.length >= 2) {
       t.rounds.push(t.plays);
       t.plays = [];
@@ -145,11 +143,17 @@ function p1Action(st, p, a) {
   ev(st, { type: 'win', p: winner, cards: t.pot.slice(), riskers });
   st.trick = null;
   refill(st, winner);
+  // Viimeinen erä pelattu: jonkun kortit loppuivat -> vaihe 2
+  const empty = st.deck.length === 0 ? st.players.findIndex(x => x.hand.length === 0) : -1;
+  if (empty >= 0) {
+    log(st, `${st.players[empty].name}: kortit loppuivat – viimeinen erä pelattu, vaihe 1 päättyy.`);
+    return toPhase2(st);
+  }
   startTrickP1(st, winner);
 }
 
 // Jonkun kortit loppuivat: pöydän kortit palautetaan omistajille ja vaihe 2 alkaa
-function endPhase1(st, p) {
+function endPhase1(st, p, war) {
   const t = st.trick;
   const back = [];
   for (const pl of [...t.rounds.flat(), ...t.plays]) {
@@ -157,7 +161,7 @@ function endPhase1(st, p) {
     pl.cards.forEach(c => back.push({ p: pl.p, card: c }));
   }
   st.trick = null;
-  log(st, `${st.players[p].name}: kortit loppuivat – vaihe 1 päättyy.${back.length ? ' Pöydän kortit palautetaan omistajille.' : ''}`);
+  log(st, `${war ? 'Tasapeli, mutta ' : ''}${st.players[p].name}: kortit loppuivat – vaihe 1 päättyy.${back.length ? ' Pöydän kortit palautetaan omistajille.' : ''}`);
   if (back.length) ev(st, { type: 'return', items: back });
   return toPhase2(st);
 }
