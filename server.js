@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const os = require('os');
 const G = require('./game');
 const FX = require('./fx');
+const Stats = require('./stats');
 const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️'];
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -85,7 +86,7 @@ function roomView(r, me, spec) {
       host: isHost(r, me),
       sequences: r.sequences,
       status: r.game ? 'game' : 'lobby',
-      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, connected: s.bot || connected.has(i), host: isHost(r, i) })),
+      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, acc: !!s.account, connected: s.bot || connected.has(i), host: isHost(r, i) })),
       scores: r.scores,
       turnLimit: r.turnLimit,
       lanBase: lanBase(),
@@ -140,11 +141,16 @@ function startGame(r) {
   r.scored = false;
   r.reacts = [];
   FX.gameStart(r, li >= 0 ? r.lastLoser : null);
+  Stats.start(r);
 }
 
 function afterMove(r) {
   try { FX.scan(r); } catch (e) { console.error('fx:', e); }
-  if (r.game && r.game.phase === 'over' && !r.scored) { r.scored = true; recordScores(r); }
+  try { Stats.track(r); } catch (e) { console.error('stats:', e); }
+  if (r.game && r.game.phase === 'over' && !r.scored) {
+    r.scored = true; recordScores(r);
+    Stats.finish(r).catch(e => console.error('stats tallennus:', e.message));
+  }
 }
 
 // Vuoron aikaraja (vain ihmispelaajille)
@@ -229,19 +235,20 @@ function scheduleBot(r) {
 // ---------------------------------------------------------------- toiminnot
 function handle(body) {
   const { op } = body;
+  const acc = body._acc ? body._acc.k : undefined; // kirjautuneen tunnus
   if (op === 'create') {
-    const name = cleanName(body.name);
+    const name = body._acc ? body._acc.name : cleanName(body.name);
     if (!name) throw new G.GameError('Anna nimi.');
     const r = createRoom();
     const tok = token();
-    r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar) });
+    r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar), account: acc });
     return { room: r.code, token: tok };
   }
   const r = rooms.get(String(body.room || '').toUpperCase());
   if (!r) throw new G.GameError('Huonetta ei löytynyt.');
 
   if (op === 'join') {
-    const name = cleanName(body.name);
+    const name = body._acc ? body._acc.name : cleanName(body.name);
     if (!name) throw new G.GameError('Anna nimi.');
     // Sama nimi samalla laitteella -> palaa omalle paikalle
     const existing = seatOf(r, body.token);
@@ -251,14 +258,14 @@ function handle(body) {
     // Kesken pelin tai täyteen huoneeseen liittyvä on katsoja ja pääsee seuraavaan peliin
     if (r.game || r.seats.length >= 6) {
       const tok = token();
-      r.spectators.push({ name, token: tok, avatar: body.avatar });
+      r.spectators.push({ name, token: tok, avatar: body.avatar, account: acc });
       r.chatSeq++;
       r.chat.push({ id: r.chatSeq, name: '👀', text: `${name} liittyi katsojaksi – pääsee mukaan seuraavaan peliin.`, t: Date.now() });
       broadcast(r);
       return { room: r.code, token: tok, spectator: true };
     }
     const tok = token();
-    r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar) });
+    r.seats.push({ name, token: tok, bot: false, avatar: pickAvatar(r, body.avatar), account: acc });
     broadcast(r);
     return { room: r.code, token: tok };
   }
@@ -288,8 +295,8 @@ function handle(body) {
       if (g.players[i].out) throw new G.GameError('Tämä pelaaja on jo pelannut korttinsa loppuun.');
       const old = s.name;
       // luovuttanut ihminen siirtyy katsojaksi
-      if (!s.origBot) r.spectators.push({ name: s.name, token: s.token, avatar: s.avatar });
-      r.seats[i] = { name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar) };
+      if (!s.origBot) r.spectators.push({ name: s.name, token: s.token, avatar: s.avatar, account: s.account });
+      r.seats[i] = { name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar), account: sp.account };
       g.players[i].name = sp.name;
       r.spectators = r.spectators.filter(x => x !== sp);
       r.chatSeq++;
@@ -517,11 +524,20 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/api') {
       const body = await readBody(req);
+      const op = String(body.op || '');
+      if (op.startsWith('auth.') || op.startsWith('stats.')) return json(res, 200, await Stats.api(body));
+      delete body._acc;
+      if (body.auth) {
+        body._acc = await Stats.resolve(body.auth);
+        if (!body._acc && (op === 'create' || op === 'join')) throw new G.GameError('Kirjautuminen on vanhentunut – kirjaudu uudelleen.');
+      } else if ((op === 'create' || op === 'join') && await Stats.nameTaken(body.name)) {
+        throw new G.GameError('Nimimerkki on rekisteröity – kirjaudu sisään PIN-koodilla tai valitse toinen nimi.');
+      }
       return json(res, 200, handle(body));
     }
     json(res, 404, { error: 'Ei löytynyt' });
   } catch (e) {
-    if (e instanceof G.GameError) return json(res, 400, { error: e.message });
+    if (e instanceof G.GameError || e instanceof Stats.AuthError) return json(res, 400, { error: e.message });
     console.error(e);
     json(res, 500, { error: 'Palvelinvirhe' });
   }
@@ -535,4 +551,4 @@ setInterval(() => {
   }
 }, 600000).unref();
 
-server.listen(PORT, () => console.log(`Koira käynnissä: http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Koira käynnissä: http://localhost:${PORT} (tilastot: ${Stats.remote ? 'Upstash' : 'paikallinen tiedosto data/store.json'})`));

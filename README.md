@@ -71,3 +71,16 @@ Huomioita:
 Jos pelaaja ei voi lyödä, nosto tehdään automaattisesti. 🏳️-napista voi luovuttaa, jolloin tietokone pelaa loppupelin.
 
 Säännöt ovat tiedostossa `game.js`, jos haluat muuttaa jotain.
+
+## Tunnukset ja kaikkien aikojen tilastot
+
+- Etusivulta voi luoda tunnuksen (nimimerkki + 4-numeroinen PIN). Kirjautuneena pelatut pelit tallentuvat tilastoihin; ilman tunnusta voi pelata kuten ennenkin.
+- Rekisteröityä nimimerkkiä ei voi käyttää kirjautumatta. Viisi väärää PIN-koodia lukitsee kirjautumisen viideksi minuutiksi.
+- 📊 Tilastot -napista näkee omat tilastot, muiden pelaajien tilastot ja ennätyslistat.
+- Tallennus: jos ympäristömuuttujat `UPSTASH_REDIS_REST_URL` ja `UPSTASH_REDIS_REST_TOKEN` on asetettu, tiedot tallentuvat Upstash Redis -tietokantaan. Muuten ne tallentuvat tiedostoon `data/store.json` (riittää omalla koneella pelaamiseen).
+
+### Upstashin käyttöönotto (Render)
+
+1. Luo ilmainen tili osoitteessa https://upstash.com ja luo uusi **Redis**-tietokanta (alue esim. eu-central-1 Frankfurt, Free-paketti).
+2. Kopioi tietokannan sivulta kohdasta **REST API** arvot `UPSTASH_REDIS_REST_URL` ja `UPSTASH_REDIS_REST_TOKEN`.
+3. Lisää ne Renderissä palvelun **Environment**-välilehdelle ympäristömuuttujiksi ja tallenna. Render käynnistää palvelun uudelleen.
