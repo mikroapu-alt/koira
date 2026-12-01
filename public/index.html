@@ -343,6 +343,10 @@
   .reactfab { position: fixed; right: 14px; bottom: 84px; z-index: 16; width: 46px; height: 46px; border-radius: 50%; padding: 0; font-size: 22px;
     background: rgba(43,29,16,.92); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 4px 14px rgba(0,0,0,.5); min-height: 0; }
   body.chatopen .reactfab { display: none; }
+  .gamemenu { position: fixed; z-index: 80; display: flex; flex-direction: column; gap: 2px; background: #2b1d10; border: 1px solid rgba(255,255,255,.15);
+    border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  .gamemenu button { background: transparent; box-shadow: none; color: var(--ink); text-align: left; padding: 10px 14px; font-size: 17px; border-radius: 8px; min-height: 0; }
+  .gamemenu button:hover { background: rgba(255,255,255,.08); }
   .stopbtn { color: #ffb4a6 !important; }
   .loggedin { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: rgba(255,210,87,.1); border: 1px solid rgba(255,210,87,.3); border-radius: 12px; padding: 10px 14px; font-size: 18px; }
   .linkbtn { background: none; border: 0; box-shadow: none; color: var(--gold); padding: 6px 0 0; font-size: 15px; text-decoration: underline; min-height: 0; cursor: pointer; }
@@ -866,7 +870,7 @@ async function leaveRoom(q) {
   if (q && !confirm(q)) return;
   if (await api('leave')) { localStorage.removeItem('koira:' + roomCode); if (es) es.close(); data = null; tok = null; roomCode = ''; history.replaceState(null, '', location.pathname); renderHome(); }
 }
-function dropFab() { const f = document.getElementById('reactBtnFab'); if (f) f.remove(); const p = document.getElementById('reactPop'); if (p) p.remove(); }
+function dropFab() { ['reactBtnFab', 'reactPop', 'gameMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); }); }
 function render() {
   if (!data || !data.game || data.room.status === 'lobby') dropFab();
   updateMusic(); updateChat(); playEvents();
@@ -993,15 +997,16 @@ function renderGame(conn) {
     if (g.trumpHolder === i && g.phase === 'p1') badges.push('<span class="badge" title="Sai pakan viimeisen kortin">valttikortti</span>');
     if (seat.resigned) badges.push('<span class="badge">luovutti</span>');
     if (seat.afk) badges.push('<span class="badge">😴 poissa</span>');
+    if (seat.left) badges.push('<span class="badge">🚪 poistui</span>');
     else if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
     else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
-    const hostBtn = R.host && !seat.origBot && !seat.resigned && !seat.afk && (!seat.connected || seat.bot) && g.phase !== 'over'
+    const hostBtn = R.host && !seat.origBot && !seat.resigned && !seat.afk && !seat.left && (!seat.connected || seat.bot) && g.phase !== 'over'
       ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
     return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
       <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}${R.lastLoser === p.name ? ' <span title="Viime pelin koira">🐕</span>' : ''}</div>
       <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}${g.phase === 'p1' && !phone ? ` · ${p.won} kerätty` : ''}${g.phase === 'p1' && phone ? hpileHTML(p.won) : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
-      ${spect && R.spectator && seat.bot && (seat.origBot || seat.resigned) && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
+      ${spect && R.spectator && seat.bot && (seat.origBot || seat.resigned || seat.left) && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
       ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div>
       ${g.phase === 'p1' && !phone ? pileHTML(p.won) : ''}</div>`;
   }).join('');
@@ -1112,11 +1117,11 @@ function renderGame(conn) {
 
   $app.innerHTML = `${conn}
     <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phone ? phaseShort : phaseLabel}</span>${phone ? '' : `<span class="roomcode muted">Huone ${R.code}</span>`}
-      <button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button>
+      ${phone && !spect ? `<button class="ghost small rulesbtn" id="menuBtn" title="Valikko">☰</button>` : `<button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button>`}
       ${g.phase !== 'over' && !spect && !mySeat.resigned && !mySeat.afk && !myP.out ? `<button class="ghost small rulesbtn" id="resignBtn" title="Luovuta">${phone ? '🏳️' : '🏳️ Luovuta'}</button>` : ''}
       ${g.phase !== 'over' && R.host ? `<button class="ghost small rulesbtn stopbtn" id="stopBtn" title="Pysäytä peli">${phone ? '⏹' : '⏹ STOP'}</button>` : ''}
       ${g.phase !== 'over' && (mySeat.resigned || mySeat.afk) ? `<button class="small rulesbtn" id="unresignBtn" title="Palaa peliin">${phone ? '↩️' : '↩️ Palaa peliin'}</button>` : ''}
-      ${spect ? `<span class="badge gold">${phone ? '👀' : '👀 katsoja'}</span><button class="ghost small rulesbtn" id="specLeave" title="Poistu">${phone ? '←' : '← Poistu'}</button>` : phone ? '' : `<button class="ghost small rulesbtn" id="reactBtn" title="Reaktio">😀</button>`}<span class="grow"></span></div>
+      ${spect ? `<span class="badge gold">${phone ? '👀' : '👀 katsoja'}</span><button class="ghost small rulesbtn" id="specLeave" title="Poistu">${phone ? '←' : '← Poistu'}</button>` : phone ? '' : `<button class="ghost small rulesbtn" id="reactBtn" title="Reaktio">😀</button><button class="ghost small rulesbtn" id="gameLeave" title="Poistu pelistä">🚪 Poistu</button>`}<span class="grow"></span></div>
     <div class="opps">${oppHTML}</div>
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
     <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
@@ -1153,6 +1158,22 @@ function renderGame(conn) {
   on('unresignBtn', () => api('unresign'));
   on('backBtn', () => api('unresign'));
   on('specLeave', () => leaveRoom('Lopetetaanko katselu ja palataan alkuun?'));
+  const leaveQ = g.phase === 'over' ? 'Poistutaanko huoneesta?' : 'Poistutaanko pelistä? Tietokone pelaa loppuun puolestasi, ja katsoja voi ottaa paikkasi.';
+  on('gameLeave', () => leaveRoom(leaveQ));
+  on('menuBtn', e => {
+    e.stopPropagation();
+    let m = document.getElementById('gameMenu');
+    if (m) { m.remove(); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    m = document.createElement('div');
+    m.id = 'gameMenu'; m.className = 'gamemenu';
+    m.innerHTML = `<button data-m="rules">📖 Säännöt</button><button data-m="stats">📊 Tilastot</button><button data-m="leave">🚪 Poistu pelistä</button>`;
+    m.style.left = r.left + 'px'; m.style.top = (r.bottom + 6) + 'px';
+    m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; m.remove();
+      if (b.dataset.m === 'rules') showRules(); else if (b.dataset.m === 'stats') showStats(); else leaveRoom(leaveQ); };
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) m.remove(); document.removeEventListener('click', off); }), 0);
+  });
   on('stopBtn', () => { if (confirm('Pysäytetäänkö peli? Kaikki palaavat huoneeseen, eikä tätä peliä lasketa pisteisiin.')) api('stop'); });
   // puhelimella reaktionappi kelluu chat-napin yläpuolella
   let fab = document.getElementById('reactBtnFab');
