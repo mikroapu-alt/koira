@@ -54,14 +54,25 @@ function createRoom() {
 
 function seatOf(r, tok) { return r.seats.findIndex(s => s.token === tok); }
 function specOf(r, tok) { return tok ? (r.spectators || []).find(s => s.token === tok) : null; }
-// Vetäjä = ensimmäinen ihmispelaaja (myös luovuttanut, vaikka tietokone pelaa hänen puolestaan)
-function isHost(r, i) { return i >= 0 && r.seats.findIndex(s => !s.origBot) === i; }
+// Vetäjä = ensimmäinen paikalla oleva ihmispelaaja (myös luovuttanut). Jos vetäjä poistuu tai on
+// ollut poissa yli 45 s, vetäjyys siirtyy seuraavalle.
+const HOST_GRACE = 45000;
+function hostIndex(r) {
+  const online = new Set([...r.clients].map(c => c.token));
+  const human = s => !s.origBot && !s.left;
+  const present = s => online.has(s.token) || !s.goneAt || Date.now() - s.goneAt < HOST_GRACE;
+  const i = r.seats.findIndex(s => human(s) && present(s));
+  return i >= 0 ? i : r.seats.findIndex(human);
+}
+function isHost(r, i) { return i >= 0 && hostIndex(r) === i; }
+// Poistuneiden paikat pois ennen uutta peliä
+function dropLeft(r) { r.seats = r.seats.filter(s => !s.left); }
 // Katsojat pääsevät mukaan seuraavaan peliin
 function promoteSpectators(r) {
   r.spectators = r.spectators || [];
   while (r.spectators.length && r.seats.length < 6) {
     const sp = r.spectators.shift();
-    r.seats.push({ name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar) });
+    r.seats.push({ name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar), account: sp.account });
   }
 }
 
@@ -86,7 +97,7 @@ function roomView(r, me, spec) {
       host: isHost(r, me),
       sequences: r.sequences,
       status: r.game ? 'game' : 'lobby',
-      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, acc: !!s.account, connected: s.bot || connected.has(i), host: isHost(r, i) })),
+      seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, left: !!s.left, acc: !!s.account, connected: s.bot || connected.has(i), host: isHost(r, i) })),
       scores: r.scores,
       turnLimit: r.turnLimit,
       lanBase: lanBase(),
@@ -132,6 +143,7 @@ function recordScores(r) {
 }
 
 function startGame(r) {
+  dropLeft(r);
   // luovuttaneet palaavat pelaajiksi uuteen peliin
   r.seats.forEach(s => { if (s.resigned || s.afk) { s.resigned = false; s.afk = false; s.bot = false; } s.timeouts = 0; });
   // Koiran kosto: viime pelin koira jakaa
@@ -166,6 +178,7 @@ function stopGame(r) {
   clearTimeout(r.autoTimer); r.autoKey = null;
   clearTimeout(r.botTimer); r.botTimer = null;
   r.game = null;
+  dropLeft(r);
   r.seats.forEach(s => { if (!s.origBot) { s.resigned = false; s.afk = false; s.bot = false; s.timeouts = 0; } });
 }
 
@@ -291,11 +304,11 @@ function handle(body) {
       // Katsoja jatkaa botin paikalla kesken pelin
       const i = Number(body.seat), s = r.seats[i], g = r.game;
       if (!g || g.phase === 'over') throw new G.GameError('Peli ei ole käynnissä.');
-      if (!s || !s.bot || !(s.origBot || s.resigned)) throw new G.GameError('Vain botin tai luovuttaneen pelaajan paikan voi ottaa.');
+      if (!s || !s.bot || !(s.origBot || s.resigned || s.left)) throw new G.GameError('Vain botin, luovuttaneen tai poistuneen pelaajan paikan voi ottaa.');
       if (g.players[i].out) throw new G.GameError('Tämä pelaaja on jo pelannut korttinsa loppuun.');
       const old = s.name;
       // luovuttanut ihminen siirtyy katsojaksi
-      if (!s.origBot) r.spectators.push({ name: s.name, token: s.token, avatar: s.avatar, account: s.account });
+      if (!s.origBot && !s.left) r.spectators.push({ name: s.name, token: s.token, avatar: s.avatar, account: s.account });
       r.seats[i] = { name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar), account: sp.account };
       g.players[i].name = sp.name;
       r.spectators = r.spectators.filter(x => x !== sp);
@@ -329,7 +342,17 @@ function handle(body) {
       break;
     }
     case 'leave': {
-      needLobby();
+      if (r.game && r.game.phase !== 'over') {
+        // Kesken pelin: tietokone jatkaa poistuneen puolesta, paikan voi ottaa katsoja
+        const s = r.seats[me];
+        s.left = true; s.bot = true; s.resigned = false; s.afk = false; s.token = 'left:' + token();
+        sysChat(r, '🚪', `${s.name} poistui pelistä – tietokone jatkaa hänen puolestaan.`);
+        if (!r.seats.some(x => !x.bot) && !(r.spectators || []).length) {
+          clearTimeout(r.turnTimer); clearTimeout(r.autoTimer); clearTimeout(r.botTimer);
+          rooms.delete(r.code);
+        }
+        break;
+      }
       r.seats.splice(me, 1);
       r.game = null;
       if (!r.seats.some(s => !s.bot)) rooms.delete(r.code);
@@ -383,6 +406,7 @@ function handle(body) {
     case 'toLobby':
       needHost(); needLobby();
       r.game = null;
+      dropLeft(r);
       promoteSpectators(r);
       break;
     case 'botify': { // korvaa poissa oleva pelaaja botilla tai palauta ihmiseksi
@@ -517,9 +541,20 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n');
       const client = { res, token: url.searchParams.get('token') };
       r.clients.add(client);
+      const mySeat = r.seats.find(s => s.token === client.token);
+      if (mySeat) delete mySeat.goneAt;
       broadcast(r); // kaikki näkevät, että pelaaja on paikalla
       const ping = setInterval(() => res.write(': ping\n\n'), 20000);
-      req.on('close', () => { clearInterval(ping); r.clients.delete(client); if (rooms.has(r.code)) broadcast(r); });
+      req.on('close', () => {
+        clearInterval(ping); r.clients.delete(client);
+        const s = r.seats.find(x => x.token === client.token);
+        if (s && ![...r.clients].some(c => c.token === client.token)) {
+          s.goneAt = Date.now();
+          // vetäjyys voi siirtyä, kun odotusaika on kulunut
+          setTimeout(() => { if (rooms.has(r.code)) broadcast(r); }, HOST_GRACE + 500).unref();
+        }
+        if (rooms.has(r.code)) broadcast(r);
+      });
       return;
     }
     if (req.method === 'POST' && url.pathname === '/api') {
