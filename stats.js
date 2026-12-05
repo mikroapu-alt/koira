@@ -203,6 +203,22 @@ async function api(body) {
     fails.delete(k);
     return { ok: true, name: u.name, session: await newSession(k, u.name) };
   }
+  if (op === 'auth.changePin') {
+    const sess = await resolve(body.session);
+    if (!sess) throw new AuthError('Kirjaudu ensin sisään.');
+    const oldPin = String(body.oldPin || ''), newPin = String(body.newPin || '');
+    if (!/^\d{4}$/.test(newPin)) throw new AuthError('Uudessa PIN-koodissa pitää olla 4 numeroa.');
+    checkLock(sess.k);
+    const u = await store.get('user:' + sess.k);
+    if (!u) throw new AuthError('Tunnusta ei löytynyt.');
+    const ok = /^\d{4}$/.test(oldPin) && crypto.timingSafeEqual(Buffer.from(hashPin(oldPin, u.salt), 'hex'), Buffer.from(u.hash, 'hex'));
+    if (!ok) { failed(sess.k); throw new AuthError('Nykyinen PIN-koodi on väärin.'); }
+    fails.delete(sess.k);
+    u.salt = crypto.randomBytes(12).toString('hex');
+    u.hash = hashPin(newPin, u.salt);
+    await store.set('user:' + sess.k, u);
+    return { ok: true };
+  }
   if (op === 'auth.logout') {
     const tok = String(body.session || '');
     sessions.delete(tok);
