@@ -116,6 +116,7 @@
   details.log div { max-height: 220px; overflow: auto; padding: 8px 0; line-height: 1.55; }
 
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 16px; z-index: 10; }
+  .overlay.top { z-index: 18; }
   .overlay .panel { max-width: 560px; width: 100%; background: var(--felt-dark); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
   .placement { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 21px; }
   .placement.koira { color: var(--gold); font-weight: 800; }
@@ -352,6 +353,8 @@
   .linkbtn { background: none; border: 0; box-shadow: none; color: var(--gold); padding: 6px 0 0; font-size: 15px; text-decoration: underline; min-height: 0; cursor: pointer; }
   .lbl { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-weight: 700; }
   .loginpanel { max-width: 420px; width: calc(100vw - 32px); }
+  #statsBody { min-height: 220px; transition: opacity .15s; }
+  #statsBody.loading { opacity: .45; pointer-events: none; }
   .statspanel { max-width: 880px; width: calc(100vw - 24px); max-height: 90vh; overflow: auto; }
   .tabs { display: flex; gap: 6px; }
   .tabs button { background: rgba(255,255,255,.08); color: var(--ink); box-shadow: none; padding: 7px 14px; font-size: 16px; }
@@ -735,7 +738,7 @@ if (auth) authApi('auth.check', { session: auth.session }).then(j => { if (j && 
 
 function overlay(html, cls = '') {
   const o = document.createElement('div');
-  o.className = 'overlay';
+  o.className = 'overlay top';
   o.innerHTML = `<div class="panel ${cls}">${html}</div>`;
   o.onclick = e => { if (e.target === o || e.target.closest('[data-close]')) o.remove(); };
   document.body.appendChild(o);
@@ -819,32 +822,57 @@ function maijaTiles(st) {
       ${T('📥', 'Maija saatu', st.maijaGot)}${T('🎁', 'Maija annettu eteenpäin', st.maijaGiven)}</div>
     <p class="muted small">Ensimmäinen peli ${new Date(st.first).toLocaleDateString('fi-FI')}, viimeisin ${new Date(st.last).toLocaleDateString('fi-FI')}.</p>`;
 }
+// Tilastoikkuna: yksi ikkuna, jonka sisältö vaihtuu (ei sulkeudu ja avaudu uudelleen)
 async function showStats(tab, who, game) {
-  tab = tab || (auth ? 'me' : 'board');
-  game = game || (data && data.room && data.room.gameType) || 'koira';
+  const st = { tab: tab || (auth ? 'me' : 'board'), who: who || null, game: game || (data && data.room && data.room.gameType) || 'koira' };
   const o = overlay(`<div class="row" style="margin-bottom:10px"><h2 style="margin:0">📊 Tilastot</h2><span class="grow"></span><button class="ghost small" data-close>✕</button></div>
-    <div class="tabs" style="margin-bottom:8px"><button data-sgame="koira" class="${game === 'koira' ? 'on' : ''}">🐕 Koira</button><button data-sgame="maija" class="${game === 'maija' ? 'on' : ''}">🖤 Musta Maija</button></div>
-    <div class="tabs"><button data-tab="me" class="${tab === 'me' ? 'on' : ''}">${who ? esc(who) : 'Omat'}</button><button data-tab="board" class="${tab === 'board' ? 'on' : ''}">🏆 Ennätykset</button></div>
-    <div id="statsBody" class="muted" style="margin-top:12px">Ladataan…</div>`, 'statspanel');
-  o.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { o.remove(); showStats(b.dataset.tab, b.dataset.tab === 'me' ? who : null, game); });
-  o.querySelectorAll('[data-sgame]').forEach(b => b.onclick = () => { o.remove(); showStats(tab, who, b.dataset.sgame); });
+    <div class="tabs" style="margin-bottom:8px"><button data-sgame="koira">🐕 Koira</button><button data-sgame="maija">🖤 Musta Maija</button></div>
+    <div class="tabs"><button data-tab="me"></button><button data-tab="board">🏆 Ennätykset</button></div>
+    <div id="statsBody" style="margin-top:12px"></div>`, 'statspanel');
   const body = o.querySelector('#statsBody');
-  if (tab === 'me') {
-    if (!who && !auth) { body.innerHTML = `<p>Kirjaudu sisään, niin pelisi tallentuvat tilastoihin.</p><button id="stLogin">🔑 Kirjaudu tai luo tunnus</button>`; body.querySelector('#stLogin').onclick = () => { o.remove(); showLogin(); }; return; }
-    const j = who ? await authApi('stats.player', { name: who, game }) : await authApi('stats.me', { session: auth.session, game });
-    if (!j) { o.remove(); return; }
-    body.classList.remove('muted');
-    body.innerHTML = `<h3 style="margin-top:0">${who ? '' : '⭐ '}${esc(j.name)}</h3>` + (game === 'maija' ? maijaTiles(j.stats) : statsTiles(j.stats));
-  } else {
-    const j = await authApi('stats.board', { game });
-    if (!j) { o.remove(); return; }
-    body.classList.remove('muted');
-    const val = (l, v) => l.unit === 'ms' ? fmtMs(v) : l.unit === '%' ? v + ' %' : v;
-    body.innerHTML = j.players ? `<div class="boards">${j.lists.filter(l => l.items.length).map(l => `<div class="board"><h4>${l.title}</h4><ol>${l.items.map(x =>
-      `<li><a href="#" data-who="${esc(x.name)}">${esc(x.name)}</a><b>${val(l, x.v)}</b></li>`).join('')}</ol></div>`).join('')}</div>`
-      : '<p class="muted">Ei vielä tilastoja. Kirjaudu ja pelaa, niin pääset listoille!</p>';
-    body.querySelectorAll('[data-who]').forEach(a => a.onclick = e => { e.preventDefault(); o.remove(); showStats('me', a.dataset.who, game); });
-  }
+  const cache = {};
+  let seq = 0;
+  const paintTabs = () => {
+    o.querySelectorAll('[data-sgame]').forEach(b => b.classList.toggle('on', b.dataset.sgame === st.game));
+    o.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+    o.querySelector('[data-tab="me"]').textContent = st.who || 'Omat';
+  };
+  const draw = async () => {
+    paintTabs();
+    const my = ++seq;
+    if (st.tab === 'me' && !st.who && !auth) {
+      body.classList.remove('loading');
+      body.innerHTML = `<p>Kirjaudu sisään, niin pelisi tallentuvat tilastoihin.</p><button id="stLogin">🔑 Kirjaudu tai luo tunnus</button>`;
+      body.querySelector('#stLogin').onclick = () => { o.remove(); showLogin(); };
+      return;
+    }
+    const key = `${st.tab}|${st.who || ''}|${st.game}`;
+    let j = cache[key];
+    if (!j) {
+      body.classList.add('loading'); // vanha sisältö jää näkyviin himmennettynä latauksen ajaksi
+      if (!body.innerHTML) body.innerHTML = '<p class="muted">Ladataan…</p>';
+      j = st.tab === 'me'
+        ? (st.who ? await authApi('stats.player', { name: st.who, game: st.game }) : await authApi('stats.me', { session: auth.session, game: st.game }))
+        : await authApi('stats.board', { game: st.game });
+      if (my !== seq) return; // käyttäjä ehti vaihtaa välilehteä
+      body.classList.remove('loading');
+      if (!j) { body.innerHTML = '<p class="muted">Tilastoja ei löytynyt tästä pelistä.</p>'; return; }
+      cache[key] = j;
+    }
+    body.classList.remove('loading');
+    if (st.tab === 'me') {
+      body.innerHTML = `<h3 style="margin-top:0">${st.who ? '' : '⭐ '}${esc(j.name)}</h3>` + (st.game === 'maija' ? maijaTiles(j.stats) : statsTiles(j.stats));
+    } else {
+      const val = (l, v) => l.unit === 'ms' ? fmtMs(v) : l.unit === '%' ? v + ' %' : v;
+      body.innerHTML = j.players ? `<div class="boards">${j.lists.filter(l => l.items.length).map(l => `<div class="board"><h4>${l.title}</h4><ol>${l.items.map(x =>
+        `<li><a href="#" data-who="${esc(x.name)}">${esc(x.name)}</a><b>${val(l, x.v)}</b></li>`).join('')}</ol></div>`).join('')}</div>`
+        : '<p class="muted">Ei vielä tilastoja. Kirjaudu ja pelaa, niin pääset listoille!</p>';
+      body.querySelectorAll('[data-who]').forEach(a => a.onclick = e => { e.preventDefault(); st.tab = 'me'; st.who = a.dataset.who; draw(); });
+    }
+  };
+  o.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; if (st.tab === 'board') st.who = null; draw(); });
+  o.querySelectorAll('[data-sgame]').forEach(b => b.onclick = () => { if (st.game === b.dataset.sgame) return; st.game = b.dataset.sgame; draw(); });
+  draw();
 }
 
 function renderHome() {
