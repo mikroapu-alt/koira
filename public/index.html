@@ -695,6 +695,25 @@ function showLogin() {
   o.querySelector('#lgPin').onkeydown = e => { if (e.key === 'Enter') go('auth.login'); };
   setTimeout(() => o.querySelector(pre ? '#lgPin' : '#lgName').focus(), 50);
 }
+function showChangePin() {
+  const o = overlay(`<h2 style="margin-top:0">🔑 Vaihda PIN-koodi</h2>
+    <p class="muted" style="margin-top:0">Tunnus: <b>${esc(auth.name)}</b></p>
+    <label class="lbl">Nykyinen PIN<input type="password" id="cpOld" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="••••"></label>
+    <label class="lbl">Uusi PIN (4 numeroa)<input type="password" id="cpNew" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" placeholder="••••"></label>
+    <label class="lbl">Uusi PIN uudelleen<input type="password" id="cpNew2" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" placeholder="••••"></label>
+    <div class="row" style="margin-top:14px"><button id="cpGo">Vaihda</button><span class="grow"></span><button class="ghost small" data-close>Peruuta</button></div>`, 'loginpanel');
+  const go = async () => {
+    const oldPin = o.querySelector('#cpOld').value.trim(), newPin = o.querySelector('#cpNew').value.trim(), newPin2 = o.querySelector('#cpNew2').value.trim();
+    if (!/^\d{4}$/.test(newPin)) return toast('Uudessa PIN-koodissa pitää olla 4 numeroa.');
+    if (newPin !== newPin2) return toast('Uudet PIN-koodit eivät täsmää.');
+    const j = await authApi('auth.changePin', { session: auth.session, oldPin, newPin });
+    if (!j) return;
+    o.remove(); toast('PIN-koodi vaihdettu ✔');
+  };
+  o.querySelector('#cpGo').onclick = go;
+  o.querySelector('#cpNew2').onkeydown = e => { if (e.key === 'Enter') go(); };
+  setTimeout(() => o.querySelector('#cpOld').focus(), 50);
+}
 const fmtMs = ms => { if (!ms) return '–'; const m = Math.floor(ms / 60000), sec = Math.round(ms % 60000 / 1000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m}:${String(sec).padStart(2, '0')}`; };
 const pct = (a, b) => b ? Math.round(100 * a / b) + ' %' : '–';
 function statsTiles(st) {
@@ -746,7 +765,7 @@ function renderHome() {
     ${logoHTML('logo')}
     <div class="box">
       <div class="muted tagline">Suomalainen korttipeli verkossa, 3–6 pelaajaa. Viimeinen, jolle jää kortteja, on koira.</div>
-      ${auth ? `<div class="loggedin"><span>⭐ Kirjautunut: <b>${esc(auth.name)}</b></span><button id="logout" class="ghost small">Kirjaudu ulos</button></div>`
+      ${auth ? `<div class="loggedin"><span>⭐ Kirjautunut: <b>${esc(auth.name)}</b></span><span class="row" style="gap:6px;flex-wrap:nowrap"><button id="changePin" class="ghost small">Vaihda PIN</button><button id="logout" class="ghost small">Kirjaudu ulos</button></span></div>`
         : `<div><h2 style="margin-bottom:8px">Nimesi</h2>
         <input type="text" id="name" maxlength="16" placeholder="esim. Pekka" value="${esc(name)}">
         <button id="loginBtn" class="linkbtn">🔑 Kirjaudu tai luo tunnus – tilastot talteen</button></div>`}
@@ -785,6 +804,7 @@ function renderHome() {
   on('loginBtn', () => showLogin());
   on('logout', async () => { await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'auth.logout', session: auth.session }) }).catch(() => {}); setAuth(null); renderHome(); });
   on('statsBtn', () => showStats());
+  on('changePin', () => showChangePin());
   const nameEl = document.getElementById('name');
   if (nameEl) nameEl.onkeydown = e => { if (e.key === 'Enter') (document.getElementById('joinUrl') || document.getElementById('create')).click(); };
   const ju = document.getElementById('joinUrl'); if (ju) ju.onclick = () => join(roomCode);
