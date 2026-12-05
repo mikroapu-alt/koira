@@ -33,6 +33,11 @@ const T = {
   run: ['Siistiä suoraa! 🎯', 'Suora kuin viivoittimella! 📏', 'Siinä meni suora! 🎯'],
   out: ['selvisi! 🎉', 'pääsi pois! 🎉', 'on vapaa! 🕊️'],
   duel: ['Kaksintaistelu koirasta! 🤠'],
+  // Musta Maija
+  maijaMove: ['Musta Maija vaihtoi kättä! 🖤', 'Maija muutti uuteen kotiin! 🖤', 'Tervetuloa, Maija! 🖤', 'Kuka sai Maijan? 👀'],
+  allBeaten: ['Kaikki kaatui! 💪', 'Puhdas puolustus! 🛡️', 'Ei mennyt läpi! 🛡️'],
+  bigAttack: ['Iso hyökkäys! ⚔️', 'Kunnon rynnäkkö! ⚔️', 'Kortteja sataa! 🌧️'],
+  duelMaija: ['Kaksintaistelu Maijasta! 🖤'],
 };
 
 // Bottien repliikit puhekuplaan rodun mukaan
@@ -59,10 +64,53 @@ function setBubble(r, p, text) {
   r.lastBubble = Date.now();
 }
 
+// Musta Maijan herjat ja repliikit
+function scanMaija(r, g, fresh) {
+  const mode = r.taunts || 'normal';
+  const now = Date.now();
+  const can = (prob, gap = TAUNT_GAP) => mode !== 'off' && now - (r.lastTaunt || 0) > (TEST ? 2500 : gap) && (TEST || Math.random() < prob);
+  const rough = mode === 'rough';
+  const pool = k => rough && T[k + 'Rough'] && Math.random() < 0.45 ? T[k + 'Rough'] : T[k];
+  const name = p => (g.players[p] ? g.players[p].name.replace(' 🤖', '') : '');
+  let done = false;
+  const say = (text, p, kind) => { setTaunt(r, text, p, { kind }); done = true; };
+  for (const e of fresh) {
+    if (done) break;
+    if (e.type === 'm_defend') {
+      if (e.maija && can(0.6, 8000)) say(pick(T.maijaMove), e.p, 'bad');
+      else if (e.took.length >= 4 && can(0.4)) say(pick(pool('bigTake')), e.p, 'bad');
+      else if (!e.took.length && e.beats.length >= 3 && can(0.4)) say(pick(T.allBeaten), e.p, 'good');
+    } else if (e.type === 'm_attack' && e.cards.length >= 4 && can(0.4, 12000)) say(pick(T.bigAttack), e.p, 'war');
+    else if (e.type === 'm_out') {
+      const left = g.players.filter(p => !p.out).length;
+      if (left === 2 && mode !== 'off') say(T.duelMaija[0], null, 'info');
+      else if (left > 2 && can(0.5, 6000)) say(`${name(e.p)} ${pick(T.out)}`, null, 'good');
+    }
+  }
+  if (now - (r.lastBubble || 0) > (TEST ? 3000 : BUBBLE_GAP)) {
+    for (const e of fresh) {
+      const seat = r.seats[e.p];
+      if (!seat || !seat.origBot || !seat.bot) continue;
+      const lines = BOT[seat.avatar] || BOT.duffe;
+      let kind = null;
+      if (e.type === 'm_defend' && !e.took.length && Math.random() < 0.25) kind = 'good';
+      else if (e.type === 'm_defend' && e.took.length && Math.random() < 0.3) kind = 'bad';
+      else if (e.type === 'm_out' && Math.random() < 0.7) kind = 'good';
+      if (kind) { setBubble(r, e.p, pick(lines[kind])); break; }
+    }
+  }
+}
+
 // Kutsutaan jokaisen siirron jälkeen: käydään läpi uudet pelitapahtumat
 function scan(r) {
   const g = r.game;
   if (!g) return;
+  if (g.game === 'maija') {
+    const fresh = (g.events || []).filter(e => e.n > (r.evSeen || 0));
+    r.evSeen = g.evn || 0;
+    if (fresh.length) scanMaija(r, g, fresh);
+    return;
+  }
   const fresh = (g.events || []).filter(e => e.n > (r.evSeen || 0));
   r.evSeen = g.evn || 0;
   if (!fresh.length) return;
@@ -130,10 +178,11 @@ function scan(r) {
 }
 
 // Uuden pelin alussa: koiran kosto
-function gameStart(r, loserName) {
+function gameStart(r, loserName, gameType) {
   r.evSeen = 0; r.trumpTaunted = false; r.lastTaunt = 0;
   if (loserName && (r.taunts || 'normal') !== 'off') {
-    setTaunt(r, `Viime pelin koira ${loserName.replace(' 🤖', '')} jakaa – kosto alkakoon! 🐕`, null, { delay: 1200, kind: 'info' });
+    const who = loserName.replace(' 🤖', '');
+    setTaunt(r, gameType === 'maija' ? `Viime pelin Musta Maija ${who} jakaa – kosto alkakoon! 🖤` : `Viime pelin koira ${who} jakaa – kosto alkakoon! 🐕`, null, { delay: 1200, kind: 'info' });
   }
 }
 

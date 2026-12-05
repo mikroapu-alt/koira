@@ -56,12 +56,33 @@ function blank() {
     takes: 0, cardsTaken: 0, biggestTake: 0, maxHand: 0, discards: 0, runs: 0, longestRun: 0, trumps: 0,
   };
 }
+function blankM() {
+  return { attacks: 0, attackCards: 0, defends: 0, beats: 0, allBeaten: 0, takes: 0, cardsTaken: 0, biggestTake: 0, maijaGot: 0, maijaGiven: 0, biggestAttack: 0, maxHand: 0 };
+}
 function start(r) {
-  r.gs = { t0: Date.now(), seen: 0, war: false, per: r.seats.map(blank) };
+  const maija = r.gameType === 'maija';
+  r.gs = { t0: Date.now(), seen: 0, war: false, maija, per: r.seats.map(maija ? blankM : blank) };
+}
+function trackMaija(g, gs) {
+  const fresh = (g.events || []).filter(e => e.n > gs.seen);
+  gs.seen = g.evn || 0;
+  const P = i => gs.per[i] || (gs.per[i] = blankM());
+  for (const e of fresh) {
+    if (e.type === 'm_attack') {
+      const s = P(e.p); s.attacks++; s.attackCards += e.cards.length; s.biggestAttack = Math.max(s.biggestAttack, e.cards.length);
+    } else if (e.type === 'm_defend') {
+      const s = P(e.p); s.defends++; s.beats += e.beats.length;
+      if (!e.took.length) s.allBeaten++;
+      else { s.takes++; s.cardsTaken += e.took.length; s.biggestTake = Math.max(s.biggestTake, e.took.length); }
+      if (e.maija) { s.maijaGot++; P(e.from).maijaGiven++; }
+      s.maxHand = Math.max(s.maxHand, g.players[e.p].hand.length);
+    }
+  }
 }
 function track(r) {
   const g = r.game, gs = r.gs;
   if (!g || !gs) return;
+  if (gs.maija) return trackMaija(g, gs);
   const fresh = (g.events || []).filter(e => e.n > gs.seen);
   gs.seen = g.evn || 0;
   const P = i => gs.per[i] || (gs.per[i] = blank());
@@ -104,6 +125,7 @@ async function finish(r) {
   const ms = Date.now() - gs.t0;
   const accs = r.seats.map((s, i) => ({ s, i })).filter(x => x.s.account);
   if (!accs.length) return;
+  if (gs.maija) return finishMaija(r, g, gs, accs, ms);
   const keys = accs.map(x => 'stats:' + x.s.account);
   const olds = await store.mget(keys);
   const upd = {};
@@ -150,7 +172,64 @@ async function finish(r) {
   boardCache = null;
 }
 
+async function finishMaija(r, g, gs, accs, ms) {
+  const keys = accs.map(x => 'mstats:' + x.s.account);
+  const olds = await store.mget(keys);
+  const upd = {};
+  accs.forEach(({ s, i }, j) => {
+    const a = olds[j] || {};
+    const c = gs.per[i] || blankM();
+    const place = g.placements.indexOf(i) + 1;
+    const won = place === 1, lost = g.loser === i;
+    const n = x => a[x] || 0;
+    const out = {
+      name: s.name, games: n('games') + 1, wins: n('wins') + (won ? 1 : 0), maijas: n('maijas') + (lost ? 1 : 0),
+      points: n('points') + (g.n - place), placeSum: n('placeSum') + place,
+      winStreak: won ? n('winStreak') + 1 : 0, maijaStreak: lost ? n('maijaStreak') + 1 : 0,
+      playMs: n('playMs') + ms, first: a.first || Date.now(), last: Date.now(),
+      fastestWin: won ? Math.min(a.fastestWin || Infinity, ms) : (a.fastestWin || null),
+    };
+    for (const k of ['attacks', 'attackCards', 'defends', 'beats', 'allBeaten', 'takes', 'cardsTaken', 'maijaGot', 'maijaGiven']) out[k] = n(k) + c[k];
+    for (const k of ['biggestTake', 'biggestAttack', 'maxHand']) out[k] = Math.max(n(k), c[k]);
+    out.bestWinStreak = Math.max(n('bestWinStreak'), out.winStreak);
+    out.bestMaijaStreak = Math.max(n('bestMaijaStreak'), out.maijaStreak);
+    if (out.fastestWin === Infinity) out.fastestWin = null;
+    upd['mstats:' + s.account] = out;
+  });
+  await store.mset(upd);
+  boardCacheM = null;
+}
+
 // ---------------------------------------------------------------- ennätyslistat
+let boardCacheM = null, boardAtM = 0;
+async function boardMaija() {
+  if (boardCacheM && Date.now() - boardAtM < 30000) return boardCacheM;
+  const ks = await store.smembers('users');
+  const all = (await store.mget(ks.map(k => 'mstats:' + k))).filter(Boolean);
+  const top = (fn, filt = () => true, asc = false) => all.filter(s => filt(s) && fn(s) != null && fn(s) > 0)
+    .map(s => ({ name: s.name, v: fn(s), games: s.games }))
+    .sort((a, b) => asc ? a.v - b.v : b.v - a.v).slice(0, 5);
+  boardCacheM = {
+    players: all.length,
+    lists: [
+      { id: 'wins', title: '🏆 Eniten voittoja', items: top(s => s.wins) },
+      { id: 'winpct', title: '📈 Paras voitto-% (väh. 5 peliä)', unit: '%', items: top(s => Math.round(100 * s.wins / s.games), s => s.games >= 5) },
+      { id: 'maijas', title: '🖤 Eniten Musta Maijana', items: top(s => s.maijas) },
+      { id: 'streak', title: '🔥 Pisin voittoputki', items: top(s => s.bestWinStreak) },
+      { id: 'given', title: '🎁 Maija annettu eteenpäin', items: top(s => s.maijaGiven) },
+      { id: 'got', title: '📥 Maija saatu', items: top(s => s.maijaGot) },
+      { id: 'allbeaten', title: '🛡️ Täydet puolustukset', items: top(s => s.allBeaten) },
+      { id: 'take', title: '🧹 Suurin otto', items: top(s => s.biggestTake) },
+      { id: 'attack', title: '⚔️ Suurin hyökkäys', items: top(s => s.biggestAttack) },
+      { id: 'hand', title: '🖐️ Eniten kortteja kädessä', items: top(s => s.maxHand) },
+      { id: 'fast', title: '⚡ Nopein voitto', unit: 'ms', items: top(s => s.fastestWin, () => true, true) },
+      { id: 'games', title: '🎮 Eniten pelejä', items: top(s => s.games) },
+    ],
+  };
+  boardAtM = Date.now();
+  return boardCacheM;
+}
+
 let boardCache = null, boardAt = 0;
 async function board() {
   if (boardCache && Date.now() - boardAt < 30000) return boardCache;
@@ -229,18 +308,19 @@ async function api(body) {
     const s = await resolve(body.session);
     return s ? { ok: true, name: s.name } : { ok: false };
   }
+  const pre = body.game === 'maija' ? 'mstats:' : 'stats:';
   if (op === 'stats.me') {
     const s = await resolve(body.session);
     if (!s) throw new AuthError('Kirjaudu sisään nähdäksesi omat tilastosi.');
-    return { name: s.name, stats: await store.get('stats:' + s.k) };
+    return { name: s.name, stats: await store.get(pre + s.k) };
   }
   if (op === 'stats.player') {
     const k = keyOf(body.name);
-    const st = k ? await store.get('stats:' + k) : null;
-    if (!st) throw new AuthError('Pelaajalla ei ole vielä tilastoja.');
+    const st = k ? await store.get(pre + k) : null;
+    if (!st) throw new AuthError('Pelaajalla ei ole vielä tilastoja tässä pelissä.');
     return { name: st.name, stats: st };
   }
-  if (op === 'stats.board') return board();
+  if (op === 'stats.board') return body.game === 'maija' ? boardMaija() : board();
   throw new AuthError('Tuntematon toiminto.');
 }
 

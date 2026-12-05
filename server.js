@@ -7,6 +7,10 @@ const crypto = require('crypto');
 const os = require('os');
 const G = require('./game');
 const FX = require('./fx');
+const MJ = require('./maija');
+// Valitun pelin logiikka: Koira (game.js) tai Musta Maija (maija.js)
+const GAMES = { koira: G, maija: MJ };
+const L = r => GAMES[r.gameType] || G;
 const Stats = require('./stats');
 const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️'];
 
@@ -45,8 +49,8 @@ function cleanName(s) {
 
 function createRoom() {
   const r = {
-    code: code(), seats: [], game: null, sequences: true, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
-    scores: {}, clients: new Set(), botTimer: null, touched: Date.now(),
+    code: code(), seats: [], game: null, gameType: 'koira', sequences: true, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
+    scores: {}, mscores: {}, clients: new Set(), botTimer: null, touched: Date.now(),
   };
   rooms.set(r.code, r);
   return r;
@@ -96,9 +100,10 @@ function roomView(r, me, spec) {
       spectators: (r.spectators || []).map(s => s.name),
       host: isHost(r, me),
       sequences: r.sequences,
+      gameType: r.gameType || 'koira',
       status: r.game ? 'game' : 'lobby',
       seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, left: !!s.left, acc: !!s.account, connected: s.bot || connected.has(i), host: isHost(r, i) })),
-      scores: r.scores,
+      scores: r.gameType === 'maija' ? r.mscores : r.scores,
       turnLimit: r.turnLimit,
       lanBase: lanBase(),
       turnDeadlineIn: r.deadline ? Math.max(0, r.deadline - Date.now()) : null,
@@ -108,7 +113,7 @@ function roomView(r, me, spec) {
       lastLoser: r.lastLoser || null,
       fx: { taunt: r.taunt || null, bubble: r.bubble || null, reacts: (r.reacts || []).slice(-6), now: Date.now() },
     },
-    game: r.game ? G.view(r.game, me >= 0 ? me : null, { reveal: me < 0 && !!spec }) : null,
+    game: r.game ? L(r).view(r.game, me >= 0 ? me : null, { reveal: me < 0 && !!spec }) : null,
   };
 }
 
@@ -130,7 +135,8 @@ function recordScores(r) {
   const g = r.game;
   g.placements.forEach((p, idx) => {
     const name = g.players[p].name;
-    const s = r.scores[name] || (r.scores[name] = { games: 0, wins: 0, losses: 0, points: 0 });
+    const tbl = r.gameType === 'maija' ? r.mscores : r.scores;
+    const s = tbl[name] || (tbl[name] = { games: 0, wins: 0, losses: 0, points: 0 });
     s.games++;
     s.points += g.n - 1 - idx; // 1. sija = n-1 pistettä, koira = 0
     if (idx === 0) s.wins++;
@@ -149,10 +155,10 @@ function startGame(r) {
   // Koiran kosto: viime pelin koira jakaa
   const li = r.lastLoser ? r.seats.findIndex(s => s.name === r.lastLoser) : -1;
   r.dealer = li >= 0 ? li : (r.dealer + 1) % r.seats.length;
-  r.game = G.newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer });
+  r.game = L(r).newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer });
   r.scored = false;
   r.reacts = [];
-  FX.gameStart(r, li >= 0 ? r.lastLoser : null);
+  FX.gameStart(r, li >= 0 ? r.lastLoser : null, r.gameType);
   Stats.start(r);
 }
 
@@ -197,7 +203,7 @@ function scheduleTurnTimer(r) {
   r.turnTimer = setTimeout(() => {
     r.turnTimer = null;
     if (r.turnKey !== key || !r.game || r.game.phase === 'over' || r.game.turn !== t) return;
-    try { G.autoMove(r.game, t); } catch (e) { console.error('aikaraja:', e); return; }
+    try { L(r).autoMove(r.game, t); } catch (e) { console.error('aikaraja:', e); return; }
     // Kaksi aikarajan ylitystä peräkkäin: botti ottaa ohjat, kunnes pelaaja palaa
     const s = r.seats[t];
     if (s && !s.bot) {
@@ -235,14 +241,16 @@ function scheduleBot(r) {
   // Kaadon jälkeen botti odottaa, että kortit ehtivät näkyä pöydällä
   const g0 = r.game;
   const afterDiscard = g0.phase === 'p2' && g0.trick && g0.trick.actions === 0 && g0.lastTrick && g0.lastTrick.kind === 'discard';
+  // Musta Maija: puolustuksen tulos näkyy pöydällä hetken ennen seuraavaa hyökkäystä
+  const afterDefend = g0.game === 'maija' && g0.phase === 'attack' && g0.last && !g0.table.length;
   r.botTimer = setTimeout(() => {
     r.botTimer = null;
     const g = r.game;
     if (!g || g.phase === 'over' || g.turn !== t || !r.seats[t].bot) return;
-    try { G.apply(g, t, G.botAction(g, t)); } catch (e) { console.error('botti:', e); return; }
+    try { L(r).apply(g, t, L(r).botAction(g, t)); } catch (e) { console.error('botti:', e); return; }
     afterMove(r);
     broadcast(r);
-  }, afterDiscard ? Math.max(BOT_DELAY, 3000) : BOT_DELAY);
+  }, afterDiscard ? Math.max(BOT_DELAY, 3000) : afterDefend ? Math.max(BOT_DELAY, 2200) : BOT_DELAY);
 }
 
 // ---------------------------------------------------------------- toiminnot
@@ -378,6 +386,11 @@ function handle(body) {
       r.reacts = (r.reacts || []).concat({ id: r.fxSeq, p: me, e, t: now }).slice(-6);
       break;
     }
+    case 'gameType':
+      needHost(); needLobby();
+      if (!GAMES[body.game]) throw new G.GameError('Tuntematon peli.');
+      if (r.gameType !== body.game) { r.gameType = body.game; r.game = null; r.lastLoser = null; }
+      break;
     case 'sequences':
       needHost(); needLobby();
       r.sequences = !!body.on;
@@ -436,7 +449,7 @@ function handle(body) {
       const s = r.seats[me];
       if (s.resigned || g.players[me].out) throw new G.GameError('Et voi luovuttaa nyt.');
       s.resigned = true; s.bot = true;
-      G.resign(g, me);
+      L(r).resign(g, me);
       break;
     }
     case 'unresign': { // palaa peliin luovutuksen tai poissaolon jälkeen
@@ -448,7 +461,7 @@ function handle(body) {
     case 'move':
       if (!r.game) throw new G.GameError('Peli ei ole käynnissä.');
       if (r.seats[me].bot) throw new G.GameError('Tietokone pelaa puolestasi – paina ensin ”Palaa peliin”.');
-      G.apply(r.game, me, body.move);
+      L(r).apply(r.game, me, body.move);
       r.seats[me].timeouts = 0;
       afterMove(r);
       break;
@@ -519,7 +532,7 @@ const server = http.createServer(async (req, res) => {
         return {
           code: r.code, host: host ? host.name : '', players: r.seats.map(s => ({ name: s.name, bot: !!s.origBot, avatar: s.avatar })),
           state: playing ? 'playing' : (g ? 'over' : 'lobby'), phase: playing ? g.phase : null,
-          spectators: (r.spectators || []).length, full: r.seats.length >= 6, touched: r.touched,
+          game: r.gameType || 'koira', spectators: (r.spectators || []).length, full: r.seats.length >= 6, touched: r.touched,
         };
       }).sort((a, b) => (a.state === 'playing') - (b.state === 'playing') || b.touched - a.touched).slice(0, 30);
       res.setHeader('Cache-Control', 'no-store');

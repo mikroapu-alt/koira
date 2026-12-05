@@ -84,3 +84,16 @@ Säännöt ovat tiedostossa `game.js`, jos haluat muuttaa jotain.
 1. Luo ilmainen tili osoitteessa https://upstash.com ja luo uusi **Redis**-tietokanta (alue esim. eu-central-1 Frankfurt, Free-paketti).
 2. Kopioi tietokannan sivulta kohdasta **REST API** arvot `UPSTASH_REDIS_REST_URL` ja `UPSTASH_REDIS_REST_TOKEN`.
 3. Lisää ne Renderissä palvelun **Environment**-välilehdelle ympäristömuuttujiksi ja tallenna. Render käynnistää palvelun uudelleen.
+
+## Musta Maija
+
+Samassa palvelussa voi pelata myös Musta Maijaa. Vetäjä valitsee aulassa pelin (🐕 Koira tai 🖤 Musta Maija); huoneet, chatti, botit, tunnukset ja tilastot ovat yhteisiä, mutta tilastot ja illan tilanne pidetään erikseen kummallekin pelille.
+
+- Jokaisella 5 korttia; aina kun kortteja on alle 5 ja pakassa on kortteja, nostetaan viiteen. Pakan alimmainen kortti määrää valtin – pata ei ole koskaan valtti.
+- Hyökkääjä lyö yhden tai useamman saman maan kortin vasemmalla istuvalle. Puolustaja kaataa kortteja saman maan isommalla tai valtilla; kaatamatta jääneet hän ottaa käteensä.
+- Jos kaikki kaatuivat, puolustaja hyökkää seuraavaksi, muuten vuoro ohittaa hänet.
+- Musta Maija (♠Q) ei kaadu eikä kaada mitään. Pakan loputtua hyökkäyksessä saa olla korkeintaan niin monta korttia kuin puolustajalla on kädessä.
+- Korttinsa loppuun pelannut pääsee pois; viimeinen, jolle jää kortteja, on Musta Maija.
+
+Pelilogiikka on tiedostossa `maija.js` (testit: `node test-maija.js`).
+
