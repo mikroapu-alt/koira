@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Koira 🐕 – korttipeli verkossa</title>
+<title>Koira & Musta Maija 🐕🖤 – korttipelit verkossa</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <script src="/faces.js"></script>
 <style>
@@ -245,12 +245,12 @@
   .mebar .muted { font-size: inherit; }
 
   /* nuolaiseva logo */
-  .logowrap { position: relative; display: block; aspect-ratio: 551 / 640; }
+  .logowrap { position: relative; display: block; aspect-ratio: 551 / 710; }
   .logowrap .logoimg { display: block; width: 100%; height: 100%; }
-  .logowrap .tongue { position: absolute; left: 52.632%; top: 21.094%; width: 10.163%; transform-origin: 40% 6%; pointer-events: none; }
+  .logowrap .tongue { position: absolute; left: 52.632%; top: 19.014%; width: 10.163%; transform-origin: 40% 6%; pointer-events: none; }
   .logowrap.licking { animation: headbob .9s ease-in-out; }
   .logowrap.licking .tongue { animation: lick .9s ease-in-out; }
-  .tonguehit { position: absolute; left: 47%; top: 16%; width: 22%; height: 17%; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; cursor: pointer; }
+  .tonguehit { position: absolute; left: 47%; top: 14.42%; width: 22%; height: 15.32%; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; cursor: pointer; }
   .tonguehit:hover { filter: none; }
   .logowrap.small { cursor: pointer; flex: none; }
   .logowrap.small .tonguehit { inset: 0; width: 100%; height: 100%; border-radius: 0; }
@@ -372,6 +372,36 @@
   .board a { color: var(--ink); text-decoration: none; }
   .board a:hover { text-decoration: underline; }
   .small { font-size: 13px; }
+  /* Musta Maija */
+  .gamepick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .gamepick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; background: rgba(255,255,255,.06); color: var(--ink); border: 2px solid rgba(255,255,255,.12); box-shadow: none; border-radius: 14px; min-height: 0; }
+  .gamepick button.on { border-color: var(--gold); background: rgba(255,159,28,.16); box-shadow: 0 0 0 3px rgba(255,159,28,.18); }
+  .gamepick button:disabled { opacity: 1; cursor: default; }
+  .gamepick button:disabled:not(.on) { opacity: .5; }
+  .gamepick .gp-ico { font-size: 30px; line-height: 1.1; }
+  .gamepick b { font-size: 18px; }
+  .gamepick small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .rl-game { font-size: 13px; color: var(--muted); margin-left: 4px; }
+  .card.mmaija { background: linear-gradient(160deg, #fff 0%, #e9e4ff 55%, #cfc6ef 100%); box-shadow: inset 0 0 0 calc(var(--cw) * .045) #1a1a1a, 0 3px 8px rgba(0,0,0,.35); }
+  .card.mmaija::after { content: 'MUSTA MAIJA'; position: absolute; left: 0; right: 0; top: 56%; text-align: center; font-size: calc(var(--cw) * .11); font-weight: 900; letter-spacing: .5px; color: #1a1a1a; }
+  .mj-pile { position: relative; width: calc(var(--cw) * 1.95); height: calc(var(--cw) * 1.5); }
+  .mj-pile .card { position: absolute; }
+  .mj-pile .mj-trump { left: calc(var(--cw) * .62); top: calc(var(--cw) * .05); transform: rotate(90deg); transform-origin: 50% 50%; }
+  .mj-pile .mj-top { left: 0; top: 0; }
+  .mbattle { display: flex; flex-wrap: wrap; gap: calc(var(--cw) * .3); justify-content: center; }
+  .mpair { position: relative; width: calc(var(--cw) * 1.3); height: calc(var(--cw) * 1.45 + var(--cw) * .45); border-radius: calc(var(--cw) * .12); }
+  .mpair .card { position: absolute; left: 0; top: 0; }
+  .mpair .card.mb { left: calc(var(--cw) * .3); top: calc(var(--cw) * .45); box-shadow: 0 6px 14px rgba(0,0,0,.5); animation: mbeat .25s ease-out; }
+  .mpair.click { cursor: pointer; }
+  .mpair.tgt .card.ma { outline: calc(var(--cw) * .05) solid var(--gold2, #ffd257); outline-offset: 2px; animation: tgtpulse 1s ease-in-out infinite; }
+  .mpair.taken .card.ma { filter: brightness(.75); }
+  .mbattle.last .mpair.taken::after { content: '↗'; position: absolute; right: 0; top: 0; font-size: calc(var(--cw) * .35); color: #ff9c8a; font-weight: 900; }
+  @keyframes mbeat { from { transform: translate(10px, 18px) scale(.9); opacity: 0; } }
+  @keyframes tgtpulse { 50% { outline-offset: 5px; } }
+  .maija-mode .hand .card.dim { filter: brightness(.55) saturate(.6); }
+  .mj-endcard { --cw: clamp(90px, 18vh, 170px); transform: translateY(-120vh) rotate(-25deg); transition: transform 1s cubic-bezier(.3,1.3,.5,1); }
+  .mj-endcard.drop { transform: translateY(0) rotate(-6deg); }
+  .mj-endcard .card { box-shadow: 0 20px 40px rgba(0,0,0,.6); }
   .takebtn { padding: 5px 12px !important; font-size: 15px !important; min-height: 0 !important; }
   .minis { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 5px; max-width: 260px; }
   .mini { display: inline-flex; align-items: center; gap: 1px; background: var(--card); color: var(--black); border-radius: 4px; padding: 1px 4px; font-size: 13px; font-weight: 800; line-height: 1.3; }
@@ -732,28 +762,47 @@ function statsTiles(st) {
       ${T('💥', 'Kaadot', st.discards)}${T('🎯', 'Suorat', st.runs, st.longestRun ? `pisin ${st.longestRun}` : '')}${T('♦️', 'Valttilyönnit', st.trumps)}</div>
     <p class="muted small">Ensimmäinen peli ${new Date(st.first).toLocaleDateString('fi-FI')}, viimeisin ${new Date(st.last).toLocaleDateString('fi-FI')}.</p>`;
 }
-async function showStats(tab, who) {
+function maijaTiles(st) {
+  if (!st || !st.games) return '<p class="muted">Ei vielä yhtään tallennettua Musta Maija -peliä. Pelaa kirjautuneena, niin tilastot alkavat kertyä!</p>';
+  const T = (icon, label, v, sub = '') => `<div class="stile"><div class="sv">${v}</div><div class="sl">${icon} ${label}</div>${sub ? `<div class="ss">${sub}</div>` : ''}</div>`;
+  return `<h3 class="sh">Yleiset</h3><div class="stiles">
+      ${T('🎮', 'Pelejä', st.games)}${T('🏆', 'Voittoja', st.wins, pct(st.wins, st.games))}${T('🖤', 'Musta Maijana', st.maijas, pct(st.maijas, st.games))}
+      ${T('📊', 'Keskisijoitus', (st.placeSum / st.games).toFixed(2))}${T('⭐', 'Pisteet', st.points)}
+      ${T('🔥', 'Pisin voittoputki', st.bestWinStreak, st.winStreak ? `nyt ${st.winStreak}` : '')}${T('🖤', 'Pisin Maija-putki', st.bestMaijaStreak, st.maijaStreak ? `nyt ${st.maijaStreak}` : '')}
+      ${T('⚡', 'Nopein voitto', fmtMs(st.fastestWin))}${T('⏱️', 'Peliaika yhteensä', fmtMs(st.playMs))}</div>
+    <h3 class="sh">Hyökkäys ja puolustus</h3><div class="stiles">
+      ${T('⚔️', 'Hyökkäykset', st.attacks, st.attacks ? `keskim. ${(st.attackCards / st.attacks).toFixed(1)} korttia` : '')}${T('💥', 'Suurin hyökkäys', st.biggestAttack, 'korttia')}
+      ${T('🛡️', 'Täydet puolustukset', st.allBeaten, st.defends ? `${pct(st.allBeaten, st.defends)} puolustuksista` : '')}${T('✂️', 'Kaadetut kortit', st.beats)}
+      ${T('🧹', 'Suurin otto', st.biggestTake)}${T('🧲', 'Otetut yhteensä', st.cardsTaken, `${st.takes} ottoa`)}${T('🖐️', 'Eniten kädessä', st.maxHand)}</div>
+    <h3 class="sh">Musta Maija</h3><div class="stiles">
+      ${T('📥', 'Maija saatu', st.maijaGot)}${T('🎁', 'Maija annettu eteenpäin', st.maijaGiven)}</div>
+    <p class="muted small">Ensimmäinen peli ${new Date(st.first).toLocaleDateString('fi-FI')}, viimeisin ${new Date(st.last).toLocaleDateString('fi-FI')}.</p>`;
+}
+async function showStats(tab, who, game) {
   tab = tab || (auth ? 'me' : 'board');
+  game = game || (data && data.room && data.room.gameType) || 'koira';
   const o = overlay(`<div class="row" style="margin-bottom:10px"><h2 style="margin:0">📊 Tilastot</h2><span class="grow"></span><button class="ghost small" data-close>✕</button></div>
+    <div class="tabs" style="margin-bottom:8px"><button data-sgame="koira" class="${game === 'koira' ? 'on' : ''}">🐕 Koira</button><button data-sgame="maija" class="${game === 'maija' ? 'on' : ''}">🖤 Musta Maija</button></div>
     <div class="tabs"><button data-tab="me" class="${tab === 'me' ? 'on' : ''}">${who ? esc(who) : 'Omat'}</button><button data-tab="board" class="${tab === 'board' ? 'on' : ''}">🏆 Ennätykset</button></div>
     <div id="statsBody" class="muted" style="margin-top:12px">Ladataan…</div>`, 'statspanel');
-  o.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { o.remove(); showStats(b.dataset.tab, b.dataset.tab === 'me' ? who : null); });
+  o.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { o.remove(); showStats(b.dataset.tab, b.dataset.tab === 'me' ? who : null, game); });
+  o.querySelectorAll('[data-sgame]').forEach(b => b.onclick = () => { o.remove(); showStats(tab, who, b.dataset.sgame); });
   const body = o.querySelector('#statsBody');
   if (tab === 'me') {
     if (!who && !auth) { body.innerHTML = `<p>Kirjaudu sisään, niin pelisi tallentuvat tilastoihin.</p><button id="stLogin">🔑 Kirjaudu tai luo tunnus</button>`; body.querySelector('#stLogin').onclick = () => { o.remove(); showLogin(); }; return; }
-    const j = who ? await authApi('stats.player', { name: who }) : await authApi('stats.me', { session: auth.session });
+    const j = who ? await authApi('stats.player', { name: who, game }) : await authApi('stats.me', { session: auth.session, game });
     if (!j) { o.remove(); return; }
     body.classList.remove('muted');
-    body.innerHTML = `<h3 style="margin-top:0">${who ? '' : '⭐ '}${esc(j.name)}</h3>` + statsTiles(j.stats);
+    body.innerHTML = `<h3 style="margin-top:0">${who ? '' : '⭐ '}${esc(j.name)}</h3>` + (game === 'maija' ? maijaTiles(j.stats) : statsTiles(j.stats));
   } else {
-    const j = await authApi('stats.board', {});
+    const j = await authApi('stats.board', { game });
     if (!j) { o.remove(); return; }
     body.classList.remove('muted');
     const val = (l, v) => l.unit === 'ms' ? fmtMs(v) : l.unit === '%' ? v + ' %' : v;
     body.innerHTML = j.players ? `<div class="boards">${j.lists.filter(l => l.items.length).map(l => `<div class="board"><h4>${l.title}</h4><ol>${l.items.map(x =>
       `<li><a href="#" data-who="${esc(x.name)}">${esc(x.name)}</a><b>${val(l, x.v)}</b></li>`).join('')}</ol></div>`).join('')}</div>`
       : '<p class="muted">Ei vielä tilastoja. Kirjaudu ja pelaa, niin pääset listoille!</p>';
-    body.querySelectorAll('[data-who]').forEach(a => a.onclick = e => { e.preventDefault(); o.remove(); showStats('me', a.dataset.who); });
+    body.querySelectorAll('[data-who]').forEach(a => a.onclick = e => { e.preventDefault(); o.remove(); showStats('me', a.dataset.who, game); });
   }
 }
 
@@ -764,7 +813,7 @@ function renderHome() {
   $app.innerHTML = `<div class="home">
     ${logoHTML('logo')}
     <div class="box">
-      <div class="muted tagline">Suomalainen korttipeli verkossa, 3–6 pelaajaa. Viimeinen, jolle jää kortteja, on koira.</div>
+      <div class="muted tagline">Suomalaiset korttipelit Koira ja Musta Maija verkossa, 3–6 pelaajaa. Peli valitaan huoneessa.</div>
       ${auth ? `<div class="loggedin"><span>⭐ Kirjautunut: <b>${esc(auth.name)}</b></span><span class="row" style="gap:6px;flex-wrap:nowrap"><button id="changePin" class="ghost small">Vaihda PIN</button><button id="logout" class="ghost small">Kirjaudu ulos</button></span></div>`
         : `<div><h2 style="margin-bottom:8px">Nimesi</h2>
         <input type="text" id="name" maxlength="16" placeholder="esim. Pekka" value="${esc(name)}">
@@ -830,10 +879,10 @@ async function loadRooms() {
   if (!list.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="or">avoimet pelit</div>` + list.map(r => {
     const canSit = r.state !== 'playing' && !r.full;
-    const status = r.state === 'playing' ? `🎴 Käynnissä – ${PHASE_TXT[r.phase] || 'peli'}` : r.state === 'over' ? '🏁 Peli päättyi' : '🟢 Odottaa pelaajia';
+    const status = r.state === 'playing' ? `🎴 Käynnissä${r.game === 'maija' ? '' : ` – ${PHASE_TXT[r.phase] || 'peli'}`}` : r.state === 'over' ? '🏁 Peli päättyi' : '🟢 Odottaa pelaajia';
     const faces = r.players.map(p => `<span class="rl-face" title="${esc(p.name)}${p.bot ? ' 🤖' : ''}">${typeof faceSVG === 'function' ? faceSVG(p.avatar, 'neutral') : ''}</span>`).join('');
     return `<div class="rl-item">
-      <div class="rl-info"><div class="rl-top">👑 <b>${esc(r.host)}</b> <span class="rl-code">${esc(r.code)}</span></div>
+      <div class="rl-info"><div class="rl-top">👑 <b>${esc(r.host)}</b> <span class="rl-code">${esc(r.code)}</span> <span class="rl-game">${r.game === 'maija' ? '🖤 Musta Maija' : '🐕 Koira'}</span></div>
         <div class="rl-faces">${faces}<span class="muted">${r.players.length}/6${r.spectators ? ` · 👀 ${r.spectators}` : ''}</span></div>
         <div class="muted rl-status">${status}</div></div>
       <button class="${canSit ? '' : 'ghost'} rl-btn" data-join="${esc(r.code)}">${canSit ? 'Liity' : 'Katso 👀'}</button>
@@ -843,7 +892,7 @@ async function loadRooms() {
 
 // Logo, jonka kieltä klikkaamalla koira nuolaisee
 function logoHTML(cls) {
-  return `<div class="logowrap ${cls}"><img class="logoimg" src="/logo.png" alt="Koira"><img class="tongue" src="/tongue.png" alt="">
+  return `<div class="logowrap ${cls}"><img class="logoimg" src="/logo.png" alt="Koira ja Musta Maija"><img class="tongue" src="/tongue.png" alt="">
     <button class="tonguehit" type="button" aria-label="Nuolaise" title="Mlem!"></button></div>`;
 }
 document.addEventListener('click', e => {
@@ -854,10 +903,23 @@ document.addEventListener('click', e => {
   play('lick');
 });
 
+function maijaRulesHTML() {
+  return `<details class="panel" open><summary style="cursor:pointer;font-weight:700;color:var(--gold)">Musta Maija – säännöt lyhyesti</summary>
+    <ul class="rules muted" style="margin-top:12px;line-height:1.5">
+      <li><b>Jako:</b> jokaiselle 5 korttia. Pakan alimmainen (näkyvä) kortti määrää valtin. <b>Pata ei ole koskaan valtti.</b></li>
+      <li><b>Nosto:</b> aina kun kortteja on alle 5 ja pakassa on kortteja, nostetaan viiteen.</li>
+      <li><b>Hyökkäys:</b> hyökkääjä lyö pöytään yhden tai useamman <b>saman maan</b> kortin vasemmalla istuvalle (puolustaja).</li>
+      <li><b>Puolustus:</b> kortin kaataa saman maan isompi kortti tai valtti. Valtin kaataa vain isompi valtti. Kaatamatta jääneet kortit puolustaja ottaa käteensä.</li>
+      <li>Jos kaikki kortit kaatuivat, puolustaja hyökkää seuraavaksi. Muuten vuoro ohittaa hänet.</li>
+      <li><b>Musta Maija (♠Q)</b> ei kaadu eikä kaada mitään – se pitää saada pelattua eteenpäin hyökkäyksessä.</li>
+      <li>Kun pakka on loppunut, hyökkäyksessä saa olla korkeintaan niin monta korttia kuin puolustajalla on kädessä.</li>
+      <li>Korttinsa loppuun pelannut pääsee pois. <b>Viimeinen, jolle jää kortteja, on Musta Maija.</b></li>
+    </ul></details>`;
+}
 function showRules() {
   const o = document.createElement('div');
   o.className = 'overlay';
-  o.innerHTML = `<div class="panel" style="max-width:760px;max-height:90vh;overflow:auto">${rulesHTML(true)}
+  o.innerHTML = `<div class="panel" style="max-width:760px;max-height:90vh;overflow:auto">${data && data.room && data.room.gameType === 'maija' ? maijaRulesHTML() : rulesHTML(true)}
     <div style="text-align:center;margin-top:8px"><button data-close>Sulje</button></div></div>`;
   o.onclick = e => { if (e.target === o || e.target.hasAttribute('data-close')) o.remove(); };
   document.body.appendChild(o);
@@ -901,17 +963,19 @@ function render() {
   }
   const conn = errCount > 0 ? `<div class="banner">Yhteys katkesi – yritetään uudelleen…</div>` : '';
   if (data.room.status === 'lobby' || !data.game) renderLobby(conn);
+  else if (data.game.game === 'maija') renderMaija(conn);
   else renderGame(conn);
 }
 
 function scoresHTML() {
   const s = Object.entries(data.room.scores);
+  const mj = data.room.gameType === 'maija', ico = mj ? '🖤' : '🐕';
   if (!s.length) return '';
   s.sort((a, b) => b[1].points - a[1].points || a[1].losses - b[1].losses);
   return `<div class="panel"><h2>Illan tilanne</h2><table class="scores">
-    <tr><th>Pelaaja</th><th class="n">Pelit</th><th class="n">Voitot</th><th class="n" title="Pisin voittoputki">Putki</th><th class="n">Koirana</th><th class="n">Pisteet</th></tr>
-    ${s.map(([n, v]) => `<tr><td>${esc(n)}${v.streak >= 2 ? ` <span title="Voittoputki">🔥${v.streak}</span>` : ''}${data.room.lastLoser === n ? ' 🐕' : ''}</td><td class="n">${v.games}</td><td class="n">${v.wins}</td><td class="n">${v.best || 0}</td><td class="n">${v.losses} 🐕</td><td class="n">${v.points}</td></tr>`).join('')}
-    </table><div class="muted" style="margin-top:8px">Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, koira 0. ${(() => { const k = s.slice().sort((a, b) => b[1].losses - a[1].losses)[0]; return k && k[1].losses ? `Eniten koirana: <b>${esc(k[0])}</b> (${k[1].losses} 🐕).` : ''; })()}</div></div>`;
+    <tr><th>Pelaaja</th><th class="n">Pelit</th><th class="n">Voitot</th><th class="n" title="Pisin voittoputki">Putki</th><th class="n">${mj ? 'Maijana' : 'Koirana'}</th><th class="n">Pisteet</th></tr>
+    ${s.map(([n, v]) => `<tr><td>${esc(n)}${v.streak >= 2 ? ` <span title="Voittoputki">🔥${v.streak}</span>` : ''}${data.room.lastLoser === n ? ' ' + ico : ''}</td><td class="n">${v.games}</td><td class="n">${v.wins}</td><td class="n">${v.best || 0}</td><td class="n">${v.losses} ${ico}</td><td class="n">${v.points}</td></tr>`).join('')}
+    </table><div class="muted" style="margin-top:8px">Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, ${mj ? 'Musta Maija' : 'koira'} 0. ${(() => { const k = s.slice().sort((a, b) => b[1].losses - a[1].losses)[0]; return k && k[1].losses ? `Eniten ${mj ? 'Maijana' : 'koirana'}: <b>${esc(k[0])}</b> (${k[1].losses} ${ico}).` : ''; })()}</div></div>`;
 }
 
 function renderLobby(conn) {
@@ -919,7 +983,8 @@ function renderLobby(conn) {
   const R = data.room;
   const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
   const link = (local && R.lanBase ? R.lanBase + '/' : location.origin + location.pathname) + '?r=' + R.code;
-  const waText = `Tule pelaamaan Koiraa! 🐕🃏 Huone ${R.code}: ${link}`;
+  const maija = R.gameType === 'maija';
+  const waText = maija ? `Tule pelaamaan Musta Maijaa! 🖤🃏 Huone ${R.code}: ${link}` : `Tule pelaamaan Koiraa! 🐕🃏 Huone ${R.code}: ${link}`;
   const hostName = (R.seats.find(s => s.host) || {}).name || '';
   $app.innerHTML = `<div class="bglogo"></div>${conn}
     <div class="panel lobbyhead">
@@ -933,7 +998,7 @@ function renderLobby(conn) {
         <h2>Pelaajat (${R.seats.length}/6)</h2>
         ${R.seats.map((s, i) => `<div class="seat"><span class="dot ${s.connected ? '' : 'off'}"></span>
           ${i === R.you ? `<button class="avbtn" id="pickFace" title="Vaihda naama">${avatarHTML(i, 'lobby')}<span>vaihda</span></button>` : avatarHTML(i, 'lobby')}
-          <b>${esc(s.name)}</b>${s.acc ? ' <span title="Kirjautunut – tilastot tallentuvat">⭐</span>' : ''}${R.lastLoser === s.name ? ' <span title="Viime pelin koira">🐕</span>' : ''} ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
+          <b>${esc(s.name)}</b>${s.acc ? ' <span title="Kirjautunut – tilastot tallentuvat">⭐</span>' : ''}${R.lastLoser === s.name ? (maija ? ' <span title="Viime pelin Musta Maija">🖤</span>' : ' <span title="Viime pelin koira">🐕</span>') : ''} ${s.host ? '<span class="badge gold">vetäjä</span>' : ''} ${i === R.you ? '<span class="badge">sinä</span>' : ''}
           <span class="grow"></span>
           ${R.host && i !== R.you ? `<button class="small ghost" data-remove="${i}">Poista</button>` : ''}</div>`).join('')}
         ${R.spectators && R.spectators.length ? `<div class="muted" style="margin-top:8px">👀 Katsojat (pääsevät seuraavaan peliin): ${R.spectators.map(esc).join(', ')}</div>` : ''}
@@ -945,14 +1010,18 @@ function renderLobby(conn) {
       </div>
       <div class="col">
         <div class="panel startbox">
+          <div class="gamepick" role="group" aria-label="Peli">
+            <button data-game="koira" class="${maija ? '' : 'on'}" ${R.host ? '' : 'disabled'}><span class="gp-ico">🐕</span><b>Koira</b><small>Keräys ja kaato</small></button>
+            <button data-game="maija" class="${maija ? 'on' : ''}" ${R.host ? '' : 'disabled'}><span class="gp-ico">🖤</span><b>Musta Maija</b><small>Hyökkäys ja puolustus</small></button>
+          </div>
           ${R.host ? `<button id="start" class="go" ${R.seats.length < 3 ? 'disabled' : ''}>Aloita peli</button>
             ${R.seats.length < 3 ? '<div class="muted" style="margin-top:10px">Tarvitaan vähintään 3 pelaajaa. Kutsu kavereita tai lisää botteja.</div>' : ''}`
           : `<div style="font-size:21px">Odotetaan, että <b>${esc(hostName)}</b> aloittaa pelin…</div>`}
         </div>
         <div class="panel">
           <h2>Asetukset</h2>
-          <label class="row" style="cursor:${R.host ? 'pointer' : 'default'};flex-wrap:nowrap"><input type="checkbox" id="seq" style="width:22px;height:22px" ${R.sequences ? 'checked' : ''} ${R.host ? '' : 'disabled'}>
-            <span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>
+          ${maija ? '' : `<label class="row" style="cursor:${R.host ? 'pointer' : 'default'};flex-wrap:nowrap"><input type="checkbox" id="seq" style="width:22px;height:22px" ${R.sequences ? 'checked' : ''} ${R.host ? '' : 'disabled'}>
+            <span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>`}
           <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Vuoron aikaraja</span>
             <select id="turnLimit" ${R.host ? '' : 'disabled'}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
           <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Herjat</span>
@@ -968,6 +1037,7 @@ function renderLobby(conn) {
     catch { prompt('Kopioi linkki:', link); }
   });
   on('addBot', () => api('addBot'));
+  if (R.host) $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { if (b.dataset.game !== R.gameType) api('gameType', { game: b.dataset.game }); });
   on('start', () => api('start'));
   on('rulesBtn', showRules);
   on('statsBtnL', () => showStats());
@@ -1202,6 +1272,299 @@ function renderGame(conn) {
     fab.onclick = e => { e.stopPropagation(); toggleReactPop(fab); };
   } else if (fab) fab.remove();
   // ilmoitus kun tietokone ottaa ohjat
+  if (!spect && mySeat.afk && !wasAfk) { flashBanner('😴 Tietokone otti ohjat', 'Paina ↩️ Palaa peliin, kun olet takaisin'); play('myturn'); }
+  wasAfk = !spect && !!mySeat.afk;
+  on('reactBtn', e => { e.stopPropagation(); toggleReactPop(); });
+  processFx(R.fx);
+  paintSleepy();
+  $app.querySelectorAll('[data-takeseat]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.takeseat);
+    if (confirm(`Jatketaanko peliä pelaajan ${data.game.players[i].name} paikalla? Saat hänen korttinsa.`)) api('takeSeat', { seat: i });
+  });
+  $app.querySelectorAll('[data-botify]').forEach(b => b.onclick = () => api('botify', { seat: Number(b.dataset.botify) }));
+}
+
+// ================= Musta Maija – pelinäkymä =================
+const isMaijaCard = c => c && c.s === 'S' && c.r === 12;
+const mCard = (c, extra = '') => cardHTML(c, extra + (isMaijaCard(c) ? ' mmaija' : ''));
+const mName = c => isMaijaCard(c) ? 'Musta Maija' : cname(c);
+function mCanBeat(g, b, a) { return !isMaijaCard(a) && !isMaijaCard(b) && (b.s === a.s ? b.r > a.r : b.s === g.trump && a.s !== g.trump); }
+let mBeats = {}, mBeatKey = null, mShowLast = 0, mDim = null;
+function layoutHandM(cards) {
+  const el = document.getElementById('hand'); if (!el) return;
+  if (!cards.length) { el.innerHTML = ''; return; }
+  const html = c => mCard(c, (selected.includes(c.id) ? 'sel' : '') + (mDim && mDim(c) ? ' dim' : ''));
+  el.innerHTML = `<div class="handrow">${html(cards[0])}</div>`;
+  const cw = el.querySelector('.card').offsetWidth, W = el.clientWidth - 4;
+  const gap = Math.round(cw * 0.08), n = cards.length;
+  let perRow = n;
+  if (n * cw + (n - 1) * gap > W) {
+    const maxPerRow = Math.max(1, Math.floor((W - cw) / (cw * 0.42)) + 1);
+    perRow = Math.ceil(n / Math.ceil(n / maxPerRow));
+  }
+  const step = perRow > 1 ? Math.min(cw + gap, (W - cw) / (perRow - 1)) : 0;
+  el.style.setProperty('--step', (step - cw) + 'px');
+  let out = '';
+  for (let i = 0; i < n; i += perRow) out += `<div class="handrow">${cards.slice(i, i + perRow).map(html).join('')}</div>`;
+  el.innerHTML = out;
+}
+function fitMaija(hand) {
+  const wrap = $app, table = wrap.querySelector('.table');
+  const W = wrap.clientWidth;
+  let cw = innerWidth <= 600 ? Math.min(84, W * 0.15) : Math.min(150, Math.max(50, W * 0.085));
+  for (let i = 0; i < 16; i++) {
+    wrap.style.setProperty('--cw', Math.round(cw) + 'px');
+    layoutHandM(hand);
+    const over = wrap.scrollHeight > wrap.clientHeight + 1 || (table && table.scrollHeight > table.clientHeight + 1);
+    if (!over || cw <= (innerWidth <= 600 ? 32 : 40)) break;
+    cw *= 0.92;
+  }
+}
+function takeMaijaEvents(g) {
+  if (lastEvn == null || g.evn < lastEvn) { lastEvn = g.evn; return []; }
+  const fresh = (g.events || []).filter(e => e.n > lastEvn);
+  lastEvn = g.evn;
+  for (const e of fresh) {
+    switch (e.type) {
+      case 'm_attack': play('card'); setExpr(e.to, 'surprised', 1500); break;
+      case 'm_defend':
+        mShowLast = Date.now() + 2600;
+        if (e.took.length) { setExpr(e.p, 'sad', 2600); play('take'); setExpr(e.from, 'happy', 2000); }
+        else { setExpr(e.p, 'happy', 2600); play('discard'); }
+        if (e.maija) { setExpr(e.p, 'surprised', 3000); setTimeout(() => play('war'), 200); }
+        break;
+      case 'm_out': setExpr(e.p, 'happy', 4000); play('out'); break;
+      case 'm_maija': setExpr(e.p, 'sad', 0); if (!reduceMotion) endingUntil = Date.now() + 7000; setTimeout(() => { if (data && data.game) playEndingMaija(data.game, e.p); }, 400); break;
+      case 'timeout': setExpr(e.p, 'sad', 1500); break;
+      case 'resign': setExpr(e.p, 'sad', 3000); flashBanner(`🏳️ ${data.room.seats[e.p] ? data.room.seats[e.p].name : 'Pelaaja'} luovutti`, 'tietokone jatkaa hänen puolestaan'); break;
+    }
+  }
+  if (g.phase !== 'over') Object.keys(expr).forEach(p => { if (expr[p].until === Infinity) delete expr[p]; });
+  return fresh;
+}
+function playEndingMaija(g, loser) {
+  if (reduceMotion || document.getElementById('endShow')) return;
+  const seats = data.room.seats, winner = g.placements[0];
+  const L = g.players[loser] || {}, W = g.players[winner] || {};
+  const el = document.createElement('div');
+  el.id = 'endShow'; el.className = 'endshow';
+  el.innerHTML = `
+    <div class="es-loser"><div class="es-face">${faceSVG((seats[loser] || {}).avatar || 'mies', 'sad')}</div><div class="es-title">🖤 ${esc(L.name || '')} on Musta Maija!</div></div>
+    <div class="es-cards"><div class="mj-endcard">${mCard({ id: 'S12', s: 'S', r: 12 })}</div></div>
+    <div class="es-win"><div class="es-crown">👑</div><div class="es-wface">${faceSVG((seats[winner] || {}).avatar || 'mies', 'happy')}</div>
+      <div class="es-wtitle">🏆 ${esc(W.name || '')} voitti!</div></div>
+    <div class="es-confetti"></div><div class="es-skip">Ohita ›</div>`;
+  document.body.appendChild(el);
+  const timers = [], at = (ms, f) => timers.push(setTimeout(f, ms));
+  const finish = () => { timers.forEach(clearTimeout); el.classList.add('out'); setTimeout(() => el.remove(), 500); endingUntil = 0; if (data) render(); };
+  el.onclick = finish;
+  at(50, () => el.classList.add('in'));
+  at(300, () => { el.querySelector('.mj-endcard').classList.add('drop'); play('war'); });
+  at(2600, () => {
+    el.classList.add('winphase'); play('fanfare');
+    const cols = ['#ff9f1c', '#ffc23d', '#d42a2a', '#3aa66b', '#2f6fb3', '#c2417a', '#fff'];
+    let h = '';
+    for (let k = 0; k < 80; k++) h += `<i style="left:${Math.random() * 100}%;background:${cols[k % cols.length]};animation-delay:${(Math.random() * 0.8).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;--rot:${Math.round(Math.random() * 720 - 360)}deg;--sx:${Math.round(Math.random() * 120 - 60)}px"></i>`;
+    el.querySelector('.es-confetti').innerHTML = h;
+  });
+  at(6600, finish);
+  endingUntil = Date.now() + 6800;
+}
+
+function renderMaija(conn) {
+  $app.className = 'wrap game-mode maija-mode';
+  const R = data.room, g = data.game, me = R.you;
+  const phone = innerWidth <= 600;
+  takeMaijaEvents(g);
+  const P = g.players;
+  const spect = me < 0;
+  const mySeat = R.seats[me] || {}, myP = P[me] || {};
+  const myTurn = !spect && g.turn === me && g.phase !== 'over' && !mySeat.resigned && !mySeat.afk;
+  const attacking = myTurn && g.phase === 'attack', defending = myTurn && g.phase === 'defend';
+  const handIds = new Set(g.hand.map(c => c.id));
+  // puolustuksen suunnitelma nollautuu, kun pöytä vaihtuu
+  const bk = `${g.evn}:${g.turn}:${g.phase}`;
+  if (bk !== mBeatKey) { mBeatKey = bk; mBeats = {}; }
+  Object.keys(mBeats).forEach(t => { if (!handIds.has(mBeats[t]) || !defending) delete mBeats[t]; });
+  const used = new Set(Object.values(mBeats));
+  selected = myTurn ? selected.filter(id => handIds.has(id) && !used.has(id)) : [];
+  if (defending && selected.length > 1) selected = selected.slice(-1);
+  const byId = id => g.hand.find(c => c.id === id);
+  const SUITW = s => `${SUIT[s]} ${SUITNAME[s]}`;
+  const phaseShort = g.phase === 'over' ? 'Loppu' : `Maija · ${SUIT[g.trump]}`;
+  const phaseLabel = g.phase === 'over' ? 'Peli päättyi' : `🖤 Musta Maija · valtti ${SUITW(g.trump)}`;
+
+  const order = [];
+  if (spect) for (let k = 0; k < g.n; k++) order.push(k);
+  else for (let k = 1; k < g.n; k++) order.push((me + k) % g.n);
+  const oppHTML = order.map(i => {
+    const p = P[i], seat = R.seats[i] || {};
+    const badges = [];
+    if (g.phase !== 'over' && !p.out) {
+      if (g.att === i) badges.push('<span class="badge gold">hyökkää</span>');
+      if (g.def === i) badges.push('<span class="badge red">puolustaa</span>');
+    }
+    if (p.out && p.place) badges.push(`<span class="badge">sija ${p.place}</span>`);
+    if (g.loser === i) badges.push('<span class="badge red">MUSTA MAIJA 🖤</span>');
+    if (seat.resigned) badges.push('<span class="badge">luovutti</span>');
+    if (seat.afk) badges.push('<span class="badge">😴 poissa</span>');
+    if (seat.left) badges.push('<span class="badge">🚪 poistui</span>');
+    else if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
+    else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
+    const hostBtn = R.host && !seat.origBot && !seat.resigned && !seat.afk && !seat.left && (!seat.connected || seat.bot) && g.phase !== 'over'
+      ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
+    return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
+      <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}${R.lastLoser === p.name ? ' <span title="Viime pelin Musta Maija">🖤</span>' : ''}</div>
+      <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}</div>
+      <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
+      ${spect && R.spectator && seat.bot && (seat.origBot || seat.resigned || seat.left) && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
+      ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div></div>`;
+  }).join('');
+
+  // pakka ja valtti
+  const tred = g.trump === 'H' || g.trump === 'D';
+  const side = `<div class="side">${g.deck ? `<div class="mj-pile">${g.trumpCard ? mCard(g.trumpCard, 'mj-trump') : ''}${g.deck > 1 ? cardHTML(null, 'mj-top') : ''}</div><div><b>${g.deck}</b> pakassa</div>`
+      : `<div class="bigsuit" style="color:${tred ? 'var(--red)' : 'var(--black)'}">${SUIT[g.trump]}</div><div>Pakka loppui</div>`}
+    <div class="muted" style="font-size:.85em">Valtti ${SUITW(g.trump)}<br>Poistettu ${g.discard}</div></div>`;
+
+  // pöytä: hyökkäys ja kaadot
+  let battle = '';
+  const pairHTML = (x, k, clickable, beat) => {
+    const tgt = clickable && !beat && selected.length === 1 && byId(selected[0]) && mCanBeat(g, byId(selected[0]), x.c);
+    return `<div class="mpair ${tgt ? 'tgt' : ''} ${clickable ? 'click' : ''}" data-t="${k}">${mCard(x.c, 'ma')}${beat ? mCard(beat, 'mb') : ''}</div>`;
+  };
+  if (g.phase === 'defend' && g.table.length) {
+    battle = `<div class="caption">${esc(P[g.att].name)} hyökkää → ${esc(P[g.def].name)}</div>
+      <div class="mbattle">${g.table.map((x, k) => pairHTML(x, k, defending, defending && mBeats[k] ? byId(mBeats[k]) : null)).join('')}</div>`;
+  } else if (g.last && (Date.now() < mShowLast || g.phase === 'over')) {
+    const L = g.last;
+    battle = `<div class="caption">${esc(P[L.def].name)} ${L.took ? `kaatoi ${L.table.length - L.took}, otti ${L.took}` : 'kaatoi kaikki! 🛡️'}</div>
+      <div class="mbattle last">${L.table.map((x, k) => `<div class="mpair ${x.b ? '' : 'taken'}">${mCard(x.c, 'ma')}${x.b ? mCard(x.b, 'mb') : ''}</div>`).join('')}</div>`;
+    if (g.phase !== 'over') setTimeout(() => { if (data && data.game === g) render(); }, Math.max(50, mShowLast - Date.now() + 30));
+  } else battle = `<div class="caption">${g.phase === 'over' ? 'Peli päättyi' : `${esc(P[g.att] ? P[g.att].name : '')} hyökkää seuraavaksi → ${esc(P[g.def] ? P[g.def].name : '')}`}</div>`;
+
+  // tila ja napit
+  const turnName = g.turn != null ? P[g.turn].name : '';
+  let status = '', actions = '';
+  if (g.phase === 'over') status = '';
+  else if (spect) status = `👀 Katsot peliä · vuorossa ${esc(turnName)}`;
+  else if (mySeat.resigned) status = 'Luovutit – tietokone pelaa puolestasi.';
+  else if (mySeat.afk) status = `😴 Tietokone otti ohjat, koska aika loppui kahdesti. <button class="small" id="backBtn">↩️ Palaa peliin</button>`;
+  else if (myP.out) status = `Pääsit pois – sija ${myP.place}! Odotetaan muita… (vuorossa ${esc(turnName)})`;
+  else if (attacking) status = `Hyökkää → ${esc(P[g.def].name.replace(' 🤖', ''))}: valitse saman maan kortit${g.limit < 99 ? ` (enintään ${g.limit})` : ''}.`;
+  else if (defending) {
+    const left = g.table.length - Object.keys(mBeats).length;
+    status = selected.length ? `Valitse pöydältä kortti, jonka ${mName(byId(selected[0]))} kaataa.` : left ? (phone ? 'Puolusta: napauta kaatavaa korttia.' : 'Puolusta: valitse kaatava kortti kädestä (ja tarvittaessa pöydän kortti).') : 'Kaikki katettu – vahvista.';
+  } else status = g.phase === 'attack' ? `${esc(turnName)} miettii hyökkäystä…` : `${esc(turnName)} puolustaa…`;
+  if (g.phase !== 'over' && !spect) {
+    const nb = Object.keys(mBeats).length, left = g.table.length - nb;
+    const selOk = selected.length && selected.every(id => byId(id) && byId(id).s === byId(selected[0]).s) && selected.length <= (g.limit || 99);
+    if (defending) {
+      actions += `<button id="mDefend" class="${left ? 'danger' : 'cont'}">${left ? `Otan ${left}` : phone ? '🛡️ Valmis' : '🛡️ Kaadoin kaikki'}</button>`;
+      actions += `<button id="mUndo" class="ghost" ${nb ? '' : 'disabled'}>Peru kaadot</button>`;
+    } else actions += `<button id="mAttack" ${attacking && selOk ? '' : 'disabled'}>⚔️ Hyökkää${attacking && selected.length ? ` (${selected.length})` : ''}</button>`;
+  }
+
+  let over = '';
+  if (g.phase === 'over' && Date.now() >= endingUntil) {
+    over = `<div class="overlay"><div class="panel summary">
+      <h2>Peli päättyi</h2>
+      ${g.placements.map((p, k) => `<div class="placement ${p === g.loser ? 'koira' : ''}"><span style="width:28px">${p === g.loser ? '🖤' : k + 1 + '.'}</span>${avatarHTML(p, 'sum', false, p === g.loser ? 'sad' : k === 0 ? 'happy' : 'neutral')}
+        <span class="grow">${esc(P[p].name)}${p === me ? ' (sinä)' : ''}</span>${p === g.loser ? '<span>MUSTA MAIJA</span>' : ''}</div>`).join('')}
+      <div class="row" style="margin-top:10px;justify-content:center">
+        ${spect ? `<span class="muted">Pääset mukaan seuraavaan peliin, kun vetäjä aloittaa sen.</span>` : R.host ? `<button id="again">Uusi peli</button><button id="lobby" class="ghost">Aulaan</button>`
+          : `<span class="muted">Odotetaan, että vetäjä aloittaa uuden pelin…</span>`}
+      </div>${scoresHTML()}</div></div>`;
+  }
+
+  const handCards = g.hand.filter(c => !used.has(c.id));
+  // puolustaessa himmennetään kortit, joilla ei voi kaataa mitään jäljellä olevaa
+  mDim = defending ? c => !g.table.some((x, k) => !mBeats[k] && mCanBeat(g, c, x.c)) : null;
+  $app.innerHTML = `${conn}
+    <div class="topbar">${logoHTML('toplogo small')}<span class="phase">${phone ? phaseShort : phaseLabel}</span>${phone ? '' : `<span class="roomcode muted">Huone ${R.code}</span>`}
+      ${phone && !spect ? `<button class="ghost small rulesbtn" id="menuBtn" title="Valikko">☰</button>` : `<button class="ghost small rulesbtn" id="showRules" title="Säännöt">${phone ? '📖' : '📖 Säännöt'}</button>`}
+      ${g.phase !== 'over' && !spect && !mySeat.resigned && !mySeat.afk && !myP.out ? `<button class="ghost small rulesbtn" id="resignBtn" title="Luovuta">${phone ? '🏳️' : '🏳️ Luovuta'}</button>` : ''}
+      ${g.phase !== 'over' && R.host ? `<button class="ghost small rulesbtn stopbtn" id="stopBtn" title="Pysäytä peli">${phone ? '⏹' : '⏹ STOP'}</button>` : ''}
+      ${g.phase !== 'over' && (mySeat.resigned || mySeat.afk) ? `<button class="small rulesbtn" id="unresignBtn" title="Palaa peliin">${phone ? '↩️' : '↩️ Palaa peliin'}</button>` : ''}
+      ${spect ? `<span class="badge gold">${phone ? '👀' : '👀 katsoja'}</span><button class="ghost small rulesbtn" id="specLeave" title="Poistu">${phone ? '←' : '← Poistu'}</button>` : phone ? '' : `<button class="ghost small rulesbtn" id="reactBtn" title="Reaktio">😀</button><button class="ghost small rulesbtn" id="gameLeave" title="Poistu pelistä">🚪 Poistu</button>`}<span class="grow"></span></div>
+    <div class="opps">${oppHTML}</div>
+    <div class="table"><div class="sides">${side}</div><div class="trick">${battle}</div></div>
+    <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
+    <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
+    ${spect ? `<div class="mebar muted">👀 Katsot peliä ja näet kaikkien kortit. Voit ottaa botin tai luovuttaneen paikan (🙋) tai tulla mukaan seuraavaan peliin.</div>`
+      : `<div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}<b class="${mySeat.resigned ? 'resigned' : ''}">${mySeat.resigned ? '<span class="rx">✕</span>' : ''}${esc(myP.name)}${R.lastLoser === myP.name ? ' 🖤' : ''}</b> <span class="muted">· ${g.hand.length} korttia</span>
+        ${g.phase !== 'over' && g.att === me && !myP.out ? '<span class="badge gold">hyökkäät</span>' : ''}${g.phase !== 'over' && g.def === me && !myP.out ? '<span class="badge red">puolustat</span>' : ''}${g.hand.some(isMaijaCard) ? '<span class="badge" title="Patarouva kädessä">🖤 Maija kädessä</span>' : ''}</div>`}
+    ${over}`;
+  fitMaija(handCards);
+  paintTimer();
+
+  // käsi ja pöytä
+  document.getElementById('hand').onclick = e => {
+    const el = e.target.closest('.card'); if (!el || !myTurn) return;
+    const id = el.dataset.id, c = byId(id);
+    if (attacking) {
+      if (selected.includes(id)) selected = selected.filter(x => x !== id);
+      else if (selected.length && byId(selected[0]).s !== c.s) selected = [id];
+      else if (selected.length >= (g.limit || 99)) selected = [...selected.slice(1), id];
+      else selected = [...selected, id];
+    } else if (defending) {
+      if (selected[0] === id) selected = [];
+      else {
+        selected = [id];
+        const targets = g.table.map((x, k) => k).filter(k => !mBeats[k] && mCanBeat(g, c, g.table[k].c));
+        if (!targets.length) selected = [];
+        else if (targets.length === 1) { mBeats[targets[0]] = id; selected = []; play('card'); }
+      }
+    }
+    render();
+  };
+  document.getElementById('hand').ondblclick = e => {
+    const el = e.target.closest('.card'); if (!el || !attacking) return;
+    selected = [el.dataset.id]; api('move', { move: { type: 'attack', cards: selected.slice() } }).then(r => { if (r) selected = []; });
+  };
+  $app.querySelectorAll('.mpair.click').forEach(el => el.onclick = () => {
+    const t = Number(el.dataset.t);
+    if (mBeats[t]) { delete mBeats[t]; render(); return; }
+    if (!selected.length) return;
+    const c = byId(selected[0]);
+    if (c && mCanBeat(g, c, g.table[t].c)) { mBeats[t] = c.id; selected = []; play('card'); render(); }
+    else toast(`${mName(c)} ei kaada korttia ${mName(g.table[t].c)}.`);
+  });
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  on('mAttack', async () => { if (await api('move', { move: { type: 'attack', cards: selected.slice() } })) selected = []; });
+  on('mDefend', async () => {
+    const beats = Object.entries(mBeats).map(([t, card]) => ({ t: Number(t), card }));
+    if (await api('move', { move: { type: 'defend', beats } })) { mBeats = {}; selected = []; }
+  });
+  on('mUndo', () => { mBeats = {}; selected = []; render(); });
+  on('again', () => api('start'));
+  on('lobby', () => api('toLobby'));
+  on('showRules', showRules);
+  on('resignBtn', () => { if (confirm('Luovutetaanko? Tietokone pelaa loppupelin puolestasi.')) api('resign'); });
+  on('unresignBtn', () => api('unresign'));
+  on('backBtn', () => api('unresign'));
+  on('specLeave', () => leaveRoom('Lopetetaanko katselu ja palataan alkuun?'));
+  const leaveQ = g.phase === 'over' ? 'Poistutaanko huoneesta?' : 'Poistutaanko pelistä? Tietokone pelaa loppuun puolestasi, ja katsoja voi ottaa paikkasi.';
+  on('gameLeave', () => leaveRoom(leaveQ));
+  on('menuBtn', e => {
+    e.stopPropagation();
+    let m = document.getElementById('gameMenu');
+    if (m) { m.remove(); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    m = document.createElement('div'); m.id = 'gameMenu'; m.className = 'gamemenu';
+    m.innerHTML = `<button data-m="rules">📖 Säännöt</button><button data-m="stats">📊 Tilastot</button><button data-m="leave">🚪 Poistu pelistä</button>`;
+    m.style.left = r.left + 'px'; m.style.top = (r.bottom + 6) + 'px';
+    m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; m.remove();
+      if (b.dataset.m === 'rules') showRules(); else if (b.dataset.m === 'stats') showStats(); else leaveRoom(leaveQ); };
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) m.remove(); document.removeEventListener('click', off); }), 0);
+  });
+  on('stopBtn', () => { if (confirm('Pysäytetäänkö peli? Kaikki palaavat huoneeseen, eikä tätä peliä lasketa pisteisiin.')) api('stop'); });
+  let fab = document.getElementById('reactBtnFab');
+  if (phone && !spect && g.phase !== 'over') {
+    if (!fab) { fab = document.createElement('button'); fab.id = 'reactBtnFab'; fab.className = 'reactfab'; fab.textContent = '😀'; document.body.appendChild(fab); }
+    fab.onclick = e => { e.stopPropagation(); toggleReactPop(fab); };
+  } else if (fab) fab.remove();
   if (!spect && mySeat.afk && !wasAfk) { flashBanner('😴 Tietokone otti ohjat', 'Paina ↩️ Palaa peliin, kun olet takaisin'); play('myturn'); }
   wasAfk = !spect && !!mySeat.afk;
   on('reactBtn', e => { e.stopPropagation(); toggleReactPop(); });
