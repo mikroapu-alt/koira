@@ -524,57 +524,6 @@
     .lobbyhead { flex-wrap: wrap; gap: 10px; margin-right: 100px !important; }
   }
 
-  .l-short { display: none; }
-  @media (max-width: 600px) {
-    .l-long { display: none; } .l-short { display: inline; }
-    /* aula tiiviisti */
-    .wrap.lobby-mode { padding: 8px 10px 74px; }
-    .lobby-mode .panel { padding: 10px 12px; }
-    .lobbyhead { flex-wrap: nowrap !important; gap: 8px !important; margin: 0 92px 8px 0 !important; padding: 8px 10px !important; }
-    .lobbyhead .lh-link { display: none; }
-    .lobbyhead .muted { font-size: 11px; }
-    .lobbyhead .code { font-size: 21px; letter-spacing: 3px; }
-    .lobbyhead .btn, .lobbyhead button { padding: 8px 9px; font-size: 14px; white-space: nowrap; }
-    .lobbygrid { gap: 8px; }
-    .lobbygrid .col { gap: 8px; }
-    .lobby-mode h2 { font-size: 18px; margin-bottom: 6px; }
-    .lobby-mode .seat { font-size: 17px; padding: 4px 8px; margin-bottom: 4px; gap: 8px; }
-    .lobby-mode .seat .av-lobby { width: 30px; height: 30px; }
-    .lobby-mode .avbtn span { display: none; }
-    .lobby-mode .seat button.small { padding: 4px 9px; font-size: 13px; }
-    .lobby-mode .seat .badge { font-size: 11px; padding: 1px 6px; }
-    .lobby-mode .panel > .row { margin-top: 6px !important; }
-    .lobby-mode #addBot { padding: 7px 12px; font-size: 15px; }
-    .gamepick { gap: 6px; margin-bottom: 8px; }
-    .gamepick button { flex-direction: row; justify-content: center; gap: 6px; padding: 7px 6px; }
-    .gamepick .gp-ico { font-size: 20px; }
-    .gamepick b { font-size: 16px; }
-    .gamepick small { display: none; }
-    .startbox button.go { font-size: 20px; padding: 9px 30px; }
-    .startbox .muted { margin-top: 6px !important; font-size: 13px; }
-    .lobby-mode .panel label.row { margin-top: 6px !important; font-size: 15px; gap: 6px; }
-    .lobby-mode .setrow { display: flex; gap: 8px; flex-wrap: nowrap; align-items: center; }
-    .lobby-mode .setrow label.row { font-size: 14px !important; gap: 4px !important; white-space: nowrap; }
-    .lobby-mode .setrow select { font-size: 14px; padding: 4px 2px; max-width: 120px; }
-    .lobby-mode .setrow label.row { flex: 0 1 auto; }
-    .lobby-mode .setpanel h2 { display: none; }
-    .lobby-mode .setpanel > label.row:first-of-type { margin-top: 0 !important; }
-    .lobby-mode .setrow label.row:first-child { margin-top: 6px !important; }
-    .lobbyhead .btn, .lobbyhead button { padding: 8px 10px; font-size: 15px; }
-    .lobby-mode select { padding: 4px 6px; font-size: 15px; width: auto; }
-    .lobby-mode .panel > div.row { margin-top: 8px !important; }
-    /* etusivu tiiviisti */
-    .home { gap: 10px; min-height: 0; padding-top: 0; }
-    .home .logo { height: 21vh; }
-    .home .tagline { display: none; }
-    .home .box { padding: 14px; gap: 10px; }
-    .home .box h2 { font-size: 18px; }
-    .home .bigbtn { font-size: 19px; padding: 11px; }
-    .home .or { font-size: 14px; }
-    .home input { padding: 10px 12px; }
-    .roomlist { max-height: 26vh; }
-  }
-
   /* chatti telakoituna isolla näytöllä */
   .tabs { display: flex; gap: 4px; }
   .tabs button { padding: 6px 9px; font-size: 15px; white-space: nowrap; background: transparent; color: var(--muted); box-shadow: none; border-radius: 8px; }
@@ -926,7 +875,6 @@ function renderHome() {
     const b = e.target.closest('[data-join]'); if (b) join(b.dataset.join);
   };
   loadRooms();
-  fitPage();
 }
 
 // Käynnissä olevat pelit etusivulla
@@ -940,7 +888,6 @@ async function loadRooms() {
   roomsTimer = setTimeout(loadRooms, 5000);
   if (!j) return;
   const list = j.rooms.filter(r => r.code !== roomCode);
-  setTimeout(fitPage, 0);
   el.hidden = !list.length;
   if (!list.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="or">avoimet pelit</div>` + list.map(r => {
@@ -1018,19 +965,6 @@ async function leaveRoom(q) {
   if (q && !confirm(q)) return;
   if (await api('leave')) { localStorage.removeItem('koira:' + roomCode); if (es) es.close(); data = null; tok = null; roomCode = ''; history.replaceState(null, '', location.pathname); renderHome(); }
 }
-// Puhelimella etusivu ja aula pienennetään tarvittaessa niin, että kaikki mahtuu ruutuun
-function fitPage() {
-  const el = $app;
-  el.style.zoom = '';
-  if (innerWidth > 600 || !/home-mode|lobby-mode/.test(el.className)) return;
-  let z = 1;
-  for (let k = 0; k < 4; k++) {
-    const need = document.documentElement.scrollHeight, have = innerHeight;
-    if (need <= have + 1 || z <= 0.62) break;
-    z = Math.max(0.62, z * (have - 2) / need);
-    el.style.zoom = z.toFixed(3);
-  }
-}
 function dropFab() { ['reactBtnFab', 'reactPop', 'gameMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); }); }
 function render() {
   if (!data || !data.game || data.room.status === 'lobby') dropFab();
@@ -1068,9 +1002,9 @@ function renderLobby(conn) {
   $app.innerHTML = `<div class="bglogo"></div>${conn}
     <div class="panel lobbyhead">
       <div><div class="muted">Huonekoodi</div><div class="code">${R.code}</div></div>
-      <div class="grow lh-link"><div class="muted">Kutsulinkki kavereille</div><div class="link">${esc(link)}</div></div>
-      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><span class="l-long">Lähetä WhatsAppilla</span><span class="l-short">📲 Jaa</span></a>
-      <button id="copy"><span class="l-long">📋 Kopioi linkki</span><span class="l-short">📋</span></button>
+      <div class="grow"><div class="muted">Kutsulinkki kavereille</div><div class="link">${esc(link)}</div></div>
+      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener">Lähetä WhatsAppilla</a>
+      <button id="copy">📋 Kopioi linkki</button>
     </div>
     <div class="lobbygrid">
       <div class="panel">
@@ -1097,14 +1031,14 @@ function renderLobby(conn) {
             ${R.seats.length < 3 ? '<div class="muted" style="margin-top:10px">Tarvitaan vähintään 3 pelaajaa. Kutsu kavereita tai lisää botteja.</div>' : ''}`
           : `<div style="font-size:21px">Odotetaan, että <b>${esc(hostName)}</b> aloittaa pelin…</div>`}
         </div>
-        <div class="panel setpanel">
+        <div class="panel">
           <h2>Asetukset</h2>
           ${maija ? '' : `<label class="row" style="cursor:${R.host ? 'pointer' : 'default'};flex-wrap:nowrap"><input type="checkbox" id="seq" style="width:22px;height:22px" ${R.sequences ? 'checked' : ''} ${R.host ? '' : 'disabled'}>
-            <span><span class="l-long">Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span><span class="l-short">Suorat sallittu (vaihe 2)</span></span></label>`}
-          <div class="setrow"><label class="row" style="margin-top:12px;flex-wrap:nowrap"><span><span class="l-long">Vuoron aikaraja</span><span class="l-short">Aikaraja</span></span>
+            <span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>`}
+          <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Vuoron aikaraja</span>
             <select id="turnLimit" ${R.host ? '' : 'disabled'}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
           <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Herjat</span>
-            <select id="taunts" ${R.host ? '' : 'disabled'}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+            <select id="taunts" ${R.host ? '' : 'disabled'}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <div style="margin-top:12px" class="row"><button class="ghost small" id="rulesBtn">📖 Säännöt</button><button class="ghost small" id="statsBtnL">📊 Tilastot</button></div>
         </div>
         ${scoresHTML()}
@@ -1130,12 +1064,10 @@ function renderLobby(conn) {
   if (tl && R.host) tl.onchange = () => api('turnLimit', { sec: Number(tl.value) });
   $app.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => api('remove', { seat: Number(b.dataset.remove) }));
   processFx(R.fx);
-  fitPage();
 }
 
 // ---------------------------------------------------------------- peli
 function renderGame(conn) {
-  $app.style.zoom = '';
   const before = captureRects();
   $app.className = 'wrap game-mode';
   const R = data.room, g = data.game, me = R.you;
@@ -1455,7 +1387,6 @@ function playEndingMaija(g, loser) {
 }
 
 function renderMaija(conn) {
-  $app.style.zoom = '';
   $app.className = 'wrap game-mode maija-mode';
   const R = data.room, g = data.game, me = R.you;
   const phone = innerWidth <= 600;
