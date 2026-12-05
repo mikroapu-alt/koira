@@ -372,6 +372,30 @@
   .board a { color: var(--ink); text-decoration: none; }
   .board a:hover { text-decoration: underline; }
   .small { font-size: 13px; }
+  .l-short { display: none; }
+  @media (max-width: 600px) {
+    .l-long { display: none; } .l-short { display: inline; }
+    .lobbyhead { flex-wrap: nowrap !important; gap: 8px !important; padding: 10px 12px !important; margin-bottom: 8px !important; }
+    .lobbyhead .muted { font-size: 12px; }
+    .lobbyhead .code { font-size: 24px; letter-spacing: 4px; }
+    .lobbyhead .btn, .lobbyhead button { padding: 9px 12px; font-size: 16px; }
+    .lobby-mode .seat { padding: 6px 10px; font-size: 18px; margin-bottom: 5px; }
+    .lobby-mode .avbtn span { display: none; }
+    .lobby-mode .seat .av-lobby { width: 34px; height: 34px; }
+  }
+  /* aula: ääninapit asetusten takana */
+  body.inlobby #controls { display: none; }
+  body.inlobby .lobbyhead { margin-right: 0 !important; }
+  .lobbyhead .btn, .lobbyhead button { white-space: nowrap; }
+  .setmodal .setline { margin-top: 10px; flex-wrap: nowrap; gap: 10px; cursor: pointer; }
+  .setmodal select { width: auto; }
+  .setmodal .sh { margin-top: 16px; }
+  /* pelinäkymä: tiiviimpi tila- ja nappirivi */
+  .game-mode .table { margin: 6px 0 3px; }
+  .game-mode .statusrow { gap: 5px; }
+  .game-mode .status { font-size: clamp(18px, 2.8vh, 30px); }
+  .game-mode .actions button { font-size: clamp(16px, 2.2vh, 21px); padding-top: 9px; padding-bottom: 9px; }
+  .game-mode .hand { padding-top: 18px; }
   /* Musta Maija */
   .gamepick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .gamepick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; background: rgba(255,255,255,.06); color: var(--ink); border: 2px solid rgba(255,255,255,.12); box-shadow: none; border-radius: 14px; min-height: 0; }
@@ -585,6 +609,10 @@
     .statusline { min-height: 2.5em; }
     .game-mode .status { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 17px !important; line-height: 1.25; }
     .game-mode .actions { gap: 8px; }
+    .game-mode .actions button { padding-top: 7px; padding-bottom: 7px; font-size: 16px; }
+    .game-mode .statusrow { gap: 3px; }
+    .game-mode .statusline { min-height: 2.3em; }
+    .game-mode .hand { padding-top: 14px; }
     .game-mode .actions button { font-size: 15px !important; padding: 11px 4px; }
     .game-mode .actions button small { display: none; }
     .game-mode .hand { margin-right: 58px; }
@@ -820,6 +848,7 @@ async function showStats(tab, who, game) {
 }
 
 function renderHome() {
+  document.body.classList.remove('inlobby');
   data = null; fxSeen = null; dropFab(); updateMusic(); updateChat();
   $app.className = 'wrap home-mode';
   const name = localStorage.getItem('koira:name') || '';
@@ -967,6 +996,7 @@ async function leaveRoom(q) {
 }
 function dropFab() { ['reactBtnFab', 'reactPop', 'gameMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); }); }
 function render() {
+  if (!data || (data.room.status !== 'lobby' && data.game)) document.body.classList.remove('inlobby');
   if (!data || !data.game || data.room.status === 'lobby') dropFab();
   updateMusic(); updateChat(); playEvents();
   if (!data) {
@@ -991,7 +1021,31 @@ function scoresHTML() {
     </table><div class="muted" style="margin-top:8px">Pisteet: 1. sija saa pelaajamäärä − 1 pistettä, ${mj ? 'Musta Maija' : 'koira'} 0. ${(() => { const k = s.slice().sort((a, b) => b[1].losses - a[1].losses)[0]; return k && k[1].losses ? `Eniten ${mj ? 'Maijana' : 'koirana'}: <b>${esc(k[0])}</b> (${k[1].losses} ${ico}).` : ''; })()}</div></div>`;
 }
 
+function showLobbySettings() {
+  if (!data) return;
+  const R = data.room, maija = R.gameType === 'maija', dis = R.host ? '' : 'disabled';
+  const o = overlay(`<div class="row" style="margin-bottom:6px"><h2 style="margin:0">⚙️ Asetukset</h2><span class="grow"></span><button class="ghost small" data-close>✕</button></div>
+    <h3 class="sh">Peli${R.host ? '' : ' <span class="muted small">(vain vetäjä voi muuttaa)</span>'}</h3>
+    ${maija ? '' : `<label class="row setline"><input type="checkbox" id="seq" style="width:22px;height:22px" ${R.sequences ? 'checked' : ''} ${dis}><span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>`}
+    <label class="row setline"><span>Vuoron aikaraja</span><select id="turnLimit" ${dis}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
+    <label class="row setline"><span>Herjat</span><select id="taunts" ${dis}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <h3 class="sh">Äänet</h3>
+    <label class="row setline"><input type="checkbox" id="setMusic" style="width:22px;height:22px" ${settings.music ? 'checked' : ''}><span>🎵 Musiikki valikoissa</span></label>
+    <label class="row setline"><input type="checkbox" id="setSfx" style="width:22px;height:22px" ${settings.sfx ? 'checked' : ''}><span>🔊 Ääniefektit</span></label>
+    <div class="row" style="margin-top:14px"><button class="ghost small" id="setRules">📖 Säännöt</button><button class="ghost small" id="setStats">📊 Tilastot</button><span class="grow"></span><button data-close>Valmis</button></div>`, 'loginpanel setmodal');
+  const q = id => o.querySelector('#' + id);
+  if (R.host) {
+    if (q('seq')) q('seq').onchange = () => api('sequences', { on: q('seq').checked });
+    q('turnLimit').onchange = () => api('turnLimit', { sec: Number(q('turnLimit').value) });
+    q('taunts').onchange = () => api('taunts', { mode: q('taunts').value });
+  }
+  q('setMusic').onchange = () => { if (q('setMusic').checked !== settings.music) document.getElementById('musicBtn').click(); };
+  q('setSfx').onchange = () => { if (q('setSfx').checked !== settings.sfx) document.getElementById('sfxBtn').click(); };
+  q('setRules').onclick = () => { o.remove(); showRules(); };
+  q('setStats').onclick = () => { o.remove(); showStats(); };
+}
 function renderLobby(conn) {
+  document.body.classList.add('inlobby');
   $app.className = 'wrap lobby-mode'; $app.style.removeProperty('--cw');
   const R = data.room;
   const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
@@ -1002,9 +1056,9 @@ function renderLobby(conn) {
   $app.innerHTML = `<div class="bglogo"></div>${conn}
     <div class="panel lobbyhead">
       <div><div class="muted">Huonekoodi</div><div class="code">${R.code}</div></div>
-      <div class="grow"><div class="muted">Kutsulinkki kavereille</div><div class="link">${esc(link)}</div></div>
-      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener">Lähetä WhatsAppilla</a>
-      <button id="copy">📋 Kopioi linkki</button>
+      <span class="grow"></span>
+      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><span class="l-long">Lähetä WhatsAppilla</span><span class="l-short">📲 Jaa</span></a>
+      <button id="lobbySettings" class="ghost"><span class="l-long">⚙️ Asetukset</span><span class="l-short">⚙️</span></button>
     </div>
     <div class="lobbygrid">
       <div class="panel">
@@ -1031,16 +1085,6 @@ function renderLobby(conn) {
             ${R.seats.length < 3 ? '<div class="muted" style="margin-top:10px">Tarvitaan vähintään 3 pelaajaa. Kutsu kavereita tai lisää botteja.</div>' : ''}`
           : `<div style="font-size:21px">Odotetaan, että <b>${esc(hostName)}</b> aloittaa pelin…</div>`}
         </div>
-        <div class="panel">
-          <h2>Asetukset</h2>
-          ${maija ? '' : `<label class="row" style="cursor:${R.host ? 'pointer' : 'default'};flex-wrap:nowrap"><input type="checkbox" id="seq" style="width:22px;height:22px" ${R.sequences ? 'checked' : ''} ${R.host ? '' : 'disabled'}>
-            <span>Suorat sallittu vaiheessa 2 (saman maan suora kakkosesta alkaen)</span></label>`}
-          <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Vuoron aikaraja</span>
-            <select id="turnLimit" ${R.host ? '' : 'disabled'}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
-          <label class="row" style="margin-top:12px;flex-wrap:nowrap"><span>Herjat</span>
-            <select id="taunts" ${R.host ? '' : 'disabled'}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <div style="margin-top:12px" class="row"><button class="ghost small" id="rulesBtn">📖 Säännöt</button><button class="ghost small" id="statsBtnL">📊 Tilastot</button></div>
-        </div>
         ${scoresHTML()}
       </div>
     </div>`;
@@ -1052,16 +1096,9 @@ function renderLobby(conn) {
   on('addBot', () => api('addBot'));
   if (R.host) $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { if (b.dataset.game !== R.gameType) api('gameType', { game: b.dataset.game }); });
   on('start', () => api('start'));
-  on('rulesBtn', showRules);
-  on('statsBtnL', () => showStats());
+  on('lobbySettings', showLobbySettings);
   on('pickFace', showFacePicker);
   on('leave', () => leaveRoom('Poistutaanko huoneesta?'));
-  const seq = document.getElementById('seq');
-  if (seq && R.host) seq.onchange = () => api('sequences', { on: seq.checked });
-  const tn = document.getElementById('taunts');
-  if (tn && R.host) tn.onchange = () => api('taunts', { mode: tn.value });
-  const tl = document.getElementById('turnLimit');
-  if (tl && R.host) tl.onchange = () => api('turnLimit', { sec: Number(tl.value) });
   $app.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => api('remove', { seat: Number(b.dataset.remove) }));
   processFx(R.fx);
 }
