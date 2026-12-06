@@ -113,6 +113,7 @@ function apply(st, p, mv) {
     if (!cards.length || cards.some(c => !c) || new Set(ids).size !== ids.length) fail('Valitse kortit kädestäsi.');
     if (cards.some(c => c.s !== cards[0].s)) fail('Hyökkäyksen korttien pitää olla samaa maata.');
     if (cards.length > limit(st)) fail(`Pakka on loppunut: hyökkää enintään ${limit(st)} kortilla.`);
+    if (cards.some(isM) && cards.length < 2 && pl.hand.length > 1) fail('Mustaa Maijaa ei saa lyödä yksin – sen kaveriksi tarvitaan toinen pata.');
     pl.hand = pl.hand.filter(c => !cards.includes(c));
     st.table = cards.map(c => ({ c, b: null }));
     log(st, `${pl.name} → ${st.players[st.def].name}: ${cards.map(cardName).join(' ')}`);
@@ -152,7 +153,10 @@ function botAttack(st, i, rnd = Math.random) {
   const h = st.players[i].hand, L = limit(st), end = !st.deck.length;
   const m = h.find(isM);
   // Maija yritetään pelata pois, mutta ei aina (muuten kaksi bottia voi pallotella sitä loputtomiin)
-  if (m && (h.length === 1 || rnd() < 0.6)) return [m, ...h.filter(c => c.s === 'S' && !isM(c) && c.r <= 9).sort((a, b) => a.r - b.r)].slice(0, L);
+  // Maija vain toisen padan kaverina (tai jos se on ainoa kortti)
+  if (m && h.length === 1) return [m];
+  const sp = h.filter(c => c.s === 'S' && !isM(c)).sort((a, b) => a.r - b.r);
+  if (m && L >= 2 && sp.length && rnd() < 0.6) { const low = sp.filter(c => c.r <= 9); return [m, ...(low.length ? low : [sp[0]])].slice(0, L); }
   let best = null, bs = -1e9;
   for (const s of SUITS) {
     const c = h.filter(x => x.s === s && !isM(x)).sort((a, b) => a.r - b.r); if (!c.length) continue;
@@ -163,7 +167,7 @@ function botAttack(st, i, rnd = Math.random) {
     sc += rnd() * 6; // hieman vaihtelua
     if (sc > bs) { bs = sc; best = l; }
   }
-  return best || [m];
+  return best || [m]; // vain Maija kädessä
 }
 function botDefend(st, i) {
   const h = st.players[i].hand.filter(c => !isM(c)), end = !st.deck.length, out = [];

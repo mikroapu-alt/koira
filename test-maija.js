@@ -64,6 +64,19 @@ function setup() {
   assert.strictEqual(g.phase, 'over'); assert.strictEqual(g.loser, 2);
   assert.deepStrictEqual(g.placements, [0, 1, 2]);
 }
+// --- Maija ei yksin hyökkäykseen
+{
+  const g = setup();
+  g.players[0].hand = [C('S12'), C('S5'), C('D3')];
+  assert.throws(() => M.apply(g, 0, { type: 'attack', cards: ['S12'] }), /yksin/);
+  M.apply(g, 0, { type: 'attack', cards: ['S12', 'S5'] });
+  assert.strictEqual(g.phase, 'defend');
+  for (let k = 0; k < 200; k++) { // botti ei koskaan lyö Maijaa yksin
+    const h = setup(); h.players[0].hand = [C('S12'), C('D5'), C('C7')];
+    const a = M.botAction(h, 0); assert.ok(!(a.cards.length === 1 && a.cards[0] === 'S12'));
+  }
+  console.log('OK: Maija ei yksin');
+}
 // --- bottisimulaatio
 let games = 0, maijaMoves = 0, maxTurns = 0;
 for (let s = 1; s <= 3000; s++) {
