@@ -431,7 +431,8 @@
   .mbattle { display: flex; flex-wrap: wrap; gap: calc(var(--cw) * .3); justify-content: center; }
   .mpair { position: relative; width: calc(var(--cw) * 1.3); height: calc(var(--cw) * 1.45 + var(--cw) * .45); border-radius: calc(var(--cw) * .12); }
   .mpair .card { position: absolute; left: 0; top: 0; }
-  .mpair .card.mb { left: calc(var(--cw) * .3); top: calc(var(--cw) * .45); box-shadow: 0 6px 14px rgba(0,0,0,.5); animation: mbeat .25s ease-out; }
+  .mpair .card.mb { left: calc(var(--cw) * .3); top: calc(var(--cw) * .45); box-shadow: 0 6px 14px rgba(0,0,0,.5); }
+  .mpair .card.mb.anim { animation: mbeat .25s ease-out; }
   .mpair.click { cursor: pointer; }
   .mpair.tgt .card.ma { outline: calc(var(--cw) * .05) solid var(--gold2, #ffd257); outline-offset: 2px; animation: tgtpulse 1s ease-in-out infinite; }
   .mpair.taken .card.ma { filter: brightness(.75); }
@@ -1368,6 +1369,9 @@ const mCard = (c, extra = '') => cardHTML(c, extra + (isMaijaCard(c) ? ' mmaija'
 const mName = c => isMaijaCard(c) ? 'Musta Maija' : cname(c);
 function mCanBeat(g, b, a) { return !isMaijaCard(a) && !isMaijaCard(b) && (b.s === a.s ? b.r > a.r : b.s === g.trump && a.s !== g.trump); }
 let mBeats = {}, mBeatKey = null, mShowLast = 0, mDim = null;
+// kaatokortin animaatio vain kerran (ei joka uudelleenpiirrolla)
+const mAnimSeen = new Set();
+const mAnim = (a, b) => { const k = a.id + ':' + b.id; if (mAnimSeen.has(k)) return ''; if (mAnimSeen.size > 400) mAnimSeen.clear(); mAnimSeen.add(k); return ' anim'; };
 function layoutHandM(cards) {
   const el = document.getElementById('hand'); if (!el) return;
   if (!cards.length) { el.innerHTML = ''; return; }
@@ -1514,7 +1518,7 @@ function renderMaija(conn) {
   let battle = '';
   const pairHTML = (x, k, clickable, beat) => {
     const tgt = clickable && !beat && selected.length === 1 && byId(selected[0]) && mCanBeat(g, byId(selected[0]), x.c);
-    return `<div class="mpair ${tgt ? 'tgt' : ''} ${clickable ? 'click' : ''}" data-t="${k}">${mCard(x.c, 'ma')}${beat ? mCard(beat, 'mb') : ''}</div>`;
+    return `<div class="mpair ${tgt ? 'tgt' : ''} ${clickable ? 'click' : ''}" data-t="${k}">${mCard(x.c, 'ma')}${beat ? mCard(beat, 'mb' + mAnim(x.c, beat)) : ''}</div>`;
   };
   if (g.phase === 'defend' && g.table.length) {
     battle = `<div class="caption">${esc(P[g.att].name)} hyökkää → ${esc(P[g.def].name)}</div>
@@ -1522,7 +1526,7 @@ function renderMaija(conn) {
   } else if (g.last && (Date.now() < mShowLast || g.phase === 'over')) {
     const L = g.last;
     battle = `<div class="caption">${esc(P[L.def].name)} ${L.took ? `kaatoi ${L.table.length - L.took}, otti ${L.took}` : 'kaatoi kaikki! 🛡️'}</div>
-      <div class="mbattle last">${L.table.map((x, k) => `<div class="mpair ${x.b ? '' : 'taken'}">${mCard(x.c, 'ma')}${x.b ? mCard(x.b, 'mb') : ''}</div>`).join('')}</div>`;
+      <div class="mbattle last">${L.table.map((x, k) => `<div class="mpair ${x.b ? '' : 'taken'}">${mCard(x.c, 'ma')}${x.b ? mCard(x.b, 'mb' + mAnim(x.c, x.b)) : ''}</div>`).join('')}</div>`;
     if (g.phase !== 'over') setTimeout(() => { if (data && data.game === g) render(); }, Math.max(50, mShowLast - Date.now() + 30));
   } else battle = `<div class="caption">${g.phase === 'over' ? 'Peli päättyi' : `${esc(P[g.att] ? P[g.att].name : '')} hyökkää seuraavaksi → ${esc(P[g.def] ? P[g.def].name : '')}`}</div>`;
 
