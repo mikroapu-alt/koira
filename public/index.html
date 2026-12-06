@@ -992,7 +992,7 @@ function maijaRulesHTML() {
       <li><b>Hyökkäys:</b> hyökkääjä lyö pöytään yhden tai useamman <b>saman maan</b> kortin vasemmalla istuvalle (puolustaja).</li>
       <li><b>Puolustus:</b> kortin kaataa saman maan isompi kortti tai valtti. Valtin kaataa vain isompi valtti. Kaatamatta jääneet kortit puolustaja ottaa käteensä.</li>
       <li>Jos kaikki kortit kaatuivat, puolustaja hyökkää seuraavaksi. Muuten vuoro ohittaa hänet.</li>
-      <li><b>Musta Maija (♠Q)</b> ei kaadu eikä kaada mitään – se pitää saada pelattua eteenpäin hyökkäyksessä.</li>
+      <li><b>Musta Maija (♠Q)</b> ei kaadu eikä kaada mitään – se pitää saada pelattua eteenpäin hyökkäyksessä. <b>Maijaa ei saa lyödä yksin</b>: kaverina pitää olla vähintään yksi toinen pata (paitsi jos Maija on viimeinen korttisi).</li>
       <li>Kun pakka on loppunut, hyökkäyksessä saa olla korkeintaan niin monta korttia kuin puolustajalla on kädessä.</li>
       <li>Korttinsa loppuun pelannut pääsee pois. <b>Viimeinen, jolle jää kortteja, on Musta Maija.</b></li>
     </ul></details>`;
@@ -1567,6 +1567,7 @@ function renderMaija(conn) {
   else if (mySeat.resigned) status = 'Luovutit – tietokone pelaa puolestasi.';
   else if (mySeat.afk) status = `😴 Tietokone otti ohjat, koska aika loppui kahdesti. <button class="small" id="backBtn">↩️ Palaa peliin</button>`;
   else if (myP.out) status = `Pääsit pois – sija ${myP.place}! Odotetaan muita… (vuorossa ${esc(turnName)})`;
+  else if (attacking && selected.length === 1 && isMaijaCard(byId(selected[0])) && g.hand.length > 1) status = 'Mustaa Maijaa ei saa lyödä yksin – valitse kaveriksi toinen pata.';
   else if (attacking) status = `Hyökkää → ${esc(P[g.def].name.replace(' 🤖', ''))}: valitse saman maan kortit${g.limit < 99 ? ` (enintään ${g.limit})` : ''}.`;
   else if (defending) {
     const left = g.table.length - Object.keys(mBeats).length;
@@ -1574,7 +1575,7 @@ function renderMaija(conn) {
   } else status = g.phase === 'attack' ? `${esc(turnName)} miettii hyökkäystä…` : `${esc(turnName)} puolustaa…`;
   if (g.phase !== 'over' && !spect) {
     const nb = Object.keys(mBeats).length, left = g.table.length - nb;
-    const selOk = selected.length && selected.every(id => byId(id) && byId(id).s === byId(selected[0]).s) && selected.length <= (g.limit || 99);
+    const selOk = selected.length && selected.every(id => byId(id) && byId(id).s === byId(selected[0]).s) && selected.length <= (g.limit || 99) && !(selected.length === 1 && isMaijaCard(byId(selected[0])) && g.hand.length > 1);
     if (defending) {
       const best = mMaxBeats(g, g.hand, g.table), bestN = Object.keys(best).length;
       actions += `<button id="mDefend" class="${left ? 'danger' : 'cont'}">${left ? `Otan ${left}` : phone ? '🛡️ Valmis' : '🛡️ Kaadoin kaikki'}</button>`;
