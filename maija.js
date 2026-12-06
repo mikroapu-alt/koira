@@ -177,6 +177,22 @@ function botDefend(st, i) {
   }
   return out;
 }
+// Suurin mahdollinen kaato (kaksiosainen paritus): kaataa niin monta kuin mahdollista, halvimmilla korteilla
+function maxBeats(st, hand, table) {
+  const ts = table.map((x, k) => k).filter(k => !isM(table[k].c)).sort((a, b) => val(st, table[b].c) - val(st, table[a].c));
+  const cards = hand.filter(c => !isM(c)).sort((a, b) => val(st, a) - val(st, b));
+  const owner = new Map(); // kortti -> pöydän indeksi
+  const tryT = (t, seen) => {
+    for (const c of cards) {
+      if (seen.has(c.id) || !canBeat(st, c, table[t].c)) continue;
+      seen.add(c.id);
+      if (!owner.has(c.id) || tryT(owner.get(c.id), seen)) { owner.set(c.id, t); return true; }
+    }
+    return false;
+  };
+  for (const t of ts) tryT(t, new Set());
+  return [...owner.entries()].map(([id, t]) => ({ t, card: id }));
+}
 function botAction(st, i) {
   if (st.phase === 'attack') return { type: 'attack', cards: botAttack(st, i).map(c => c.id) };
   return { type: 'defend', beats: botDefend(st, i) };
@@ -188,6 +204,8 @@ function resign(st, p) {
 function autoMove(st, p) {
   log(st, `⏰ ${st.players[p].name}: aika loppui – peli valitsi siirron.`);
   ev(st, { type: 'timeout', p });
+  // aikarajan ylittyessä puolustus kaataa niin monta korttia kuin mahdollista
+  if (st.phase === 'defend') return apply(st, p, { type: 'defend', beats: maxBeats(st, st.players[p].hand, st.table) });
   return apply(st, p, botAction(st, p));
 }
 
@@ -208,4 +226,4 @@ function view(st, me, opts = {}) {
   };
 }
 
-module.exports = { newGame, apply, view, botAction, autoMove, resign, canBeat, isM, cardName, GameError, SYM, SN };
+module.exports = { maxBeats, newGame, apply, view, botAction, autoMove, resign, canBeat, isM, cardName, GameError, SYM, SN };

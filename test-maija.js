@@ -83,3 +83,15 @@ for (let s = 1; s <= 3000; s++) {
   maxTurns = Math.max(maxTurns, k); games++;
 }
 console.log(`OK: ${games} peliä, pisin ${maxTurns} siirtoa`);
+// --- suurin kaato: valitsee kortit niin, että kaikki kaatuvat
+{
+  const g = M.newGame(['A', 'B', 'C'], { rnd: rng(9), dealer: 2 });
+  g.trump = 'H';
+  const table = [{ c: C('D5') }, { c: C('D9') }];
+  const hand = [C('D10'), C('D6'), C('S12')];
+  const b = M.maxBeats(g, hand, table);
+  assert.strictEqual(b.length, 2, 'molemmat kaatuvat');
+  const t2 = [{ c: C('C3') }, { c: C('C4') }, { c: C('S12') }];
+  assert.strictEqual(M.maxBeats(g, [C('C5'), C('H2')], t2).length, 2, 'Maija ei kaadu, muut kaatuvat');
+  console.log('OK: maxBeats');
+}
