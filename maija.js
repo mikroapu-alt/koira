@@ -88,6 +88,12 @@ function startTurn(st) {
     return endGame(st, rest[rest.length - 1]);
   }
   if (st.players[st.att].out) st.att = nextActive(st, st.att);
+  // Pelkällä Maijalla ei voi hyökätä -> hyökkäysvuoro ohittuu
+  for (let k = 0; k < act.length && st.players[st.att].hand.every(isM); k++) {
+    log(st, `${st.players[st.att].name}: vain Musta Maija kädessä – hyökkäysvuoro ohittuu.`);
+    ev(st, { type: 'm_skip', p: st.att });
+    st.att = nextActive(st, st.att);
+  }
   st.def = nextActive(st, st.att);
   st.phase = 'attack'; st.table = []; st.turn = st.att;
 }
@@ -113,7 +119,7 @@ function apply(st, p, mv) {
     if (!cards.length || cards.some(c => !c) || new Set(ids).size !== ids.length) fail('Valitse kortit kädestäsi.');
     if (cards.some(c => c.s !== cards[0].s)) fail('Hyökkäyksen korttien pitää olla samaa maata.');
     if (cards.length > limit(st)) fail(`Pakka on loppunut: hyökkää enintään ${limit(st)} kortilla.`);
-    if (cards.some(isM) && cards.length < 2 && pl.hand.length > 1) fail('Mustaa Maijaa ei saa lyödä yksin – sen kaveriksi tarvitaan toinen pata.');
+    if (cards.some(isM) && cards.length < 2) fail('Mustaa Maijaa ei saa lyödä yksin – sen kaveriksi tarvitaan toinen pata.');
     pl.hand = pl.hand.filter(c => !cards.includes(c));
     st.table = cards.map(c => ({ c, b: null }));
     log(st, `${pl.name} → ${st.players[st.def].name}: ${cards.map(cardName).join(' ')}`);
@@ -154,7 +160,6 @@ function botAttack(st, i, rnd = Math.random) {
   const m = h.find(isM);
   // Maija yritetään pelata pois, mutta ei aina (muuten kaksi bottia voi pallotella sitä loputtomiin)
   // Maija vain toisen padan kaverina (tai jos se on ainoa kortti)
-  if (m && h.length === 1) return [m];
   const sp = h.filter(c => c.s === 'S' && !isM(c)).sort((a, b) => a.r - b.r);
   if (m && L >= 2 && sp.length && rnd() < 0.6) { const low = sp.filter(c => c.r <= 9); return [m, ...(low.length ? low : [sp[0]])].slice(0, L); }
   let best = null, bs = -1e9;
@@ -167,7 +172,7 @@ function botAttack(st, i, rnd = Math.random) {
     sc += rnd() * 6; // hieman vaihtelua
     if (sc > bs) { bs = sc; best = l; }
   }
-  return best || [m]; // vain Maija kädessä
+  return best;
 }
 function botDefend(st, i) {
   const h = st.players[i].hand.filter(c => !isM(c)), end = !st.deck.length, out = [];

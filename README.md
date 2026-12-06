@@ -92,7 +92,7 @@ Samassa palvelussa voi pelata myös Musta Maijaa. Vetäjä valitsee aulassa peli
 - Jokaisella 5 korttia; aina kun kortteja on alle 5 ja pakassa on kortteja, nostetaan viiteen. Pakan alimmainen kortti määrää valtin – pata ei ole koskaan valtti.
 - Hyökkääjä lyö yhden tai useamman saman maan kortin vasemmalla istuvalle. Puolustaja kaataa kortteja saman maan isommalla tai valtilla; kaatamatta jääneet hän ottaa käteensä.
 - Jos kaikki kaatuivat, puolustaja hyökkää seuraavaksi, muuten vuoro ohittaa hänet.
-- Musta Maija (♠Q) ei kaadu eikä kaada mitään, eikä sitä saa lyödä yksin: kaverina pitää olla toinen pata (paitsi jos se on viimeinen kortti). Pakan loputtua hyökkäyksessä saa olla korkeintaan niin monta korttia kuin puolustajalla on kädessä.
+- Musta Maija (♠Q) ei kaadu eikä kaada mitään, eikä sitä saa lyödä yksin: kaverina pitää olla toinen pata ; jos kädessä on pelkkä Maija, hyökkäysvuoro ohittuu. Pakan loputtua hyökkäyksessä saa olla korkeintaan niin monta korttia kuin puolustajalla on kädessä.
 - Korttinsa loppuun pelannut pääsee pois; viimeinen, jolle jää kortteja, on Musta Maija.
 
 Pelilogiikka on tiedostossa `maija.js` (testit: `node test-maija.js`).

@@ -29,6 +29,13 @@ function setup() {
   assert.throws(() => M.apply(g, 1, { type: 'defend', beats: [{ t: 0, card: 'S12' }] }), /ei kaada/);
   M.apply(g, 1, { type: 'defend', beats: [{ t: 0, card: 'D9' }, { t: 1, card: 'H2' }] });
   assert.strictEqual(g.discard, 4);
+  // B:lle jäi pelkkä Maija -> vuoro ohittuu C:lle
+  assert.strictEqual(g.att, 2, 'pelkkä Maija: vuoro ohittuu'); assert.ok(g.events.some(e => e.type === 'm_skip'));
+}
+{
+  const g = setup(); g.players[1].hand.push(C('C8'));
+  M.apply(g, 0, { type: 'attack', cards: ['D5', 'D7'] });
+  M.apply(g, 1, { type: 'defend', beats: [{ t: 0, card: 'D9' }, { t: 1, card: 'H2' }] });
   assert.strictEqual(g.att, 1, 'kaikki kaatui: puolustaja hyökkää');
 }
 {
@@ -58,11 +65,14 @@ function setup() {
   M.apply(g, 1, { type: 'defend', beats: [{ t: 0, card: 'D9' }] });
   assert.ok(g.players[0].out); assert.deepStrictEqual(g.placements, [0]);
   // B hyökkää Maijalla C:lle, C ei voi kaataa -> ottaa
-  M.apply(g, 1, { type: 'attack', cards: ['S12'] });
-  assert.strictEqual(g.turn, 2);
-  M.apply(g, 2, { type: 'defend', beats: [] });
-  assert.strictEqual(g.phase, 'over'); assert.strictEqual(g.loser, 2);
-  assert.deepStrictEqual(g.placements, [0, 1, 2]);
+  // B:llä vain Maija -> vuoro ohittuu, C hyökkää B:lle
+  assert.ok(g.events.some(e => e.type === 'm_skip' && e.p === 1));
+  assert.strictEqual(g.turn, 2); assert.strictEqual(g.def, 1);
+  assert.throws(() => M.apply(g, 1, { type: 'attack', cards: ['S12'] }));
+  M.apply(g, 2, { type: 'attack', cards: ['C3'] });
+  M.apply(g, 1, { type: 'defend', beats: [] });
+  assert.strictEqual(g.phase, 'over'); assert.strictEqual(g.loser, 1);
+  assert.deepStrictEqual(g.placements, [0, 2, 1]);
 }
 // --- Maija ei yksin hyökkäykseen
 {
