@@ -389,7 +389,11 @@ function handle(body) {
     case 'gameType':
       needHost(); needLobby();
       if (!GAMES[body.game]) throw new G.GameError('Tuntematon peli.');
-      if (r.gameType !== body.game) { r.gameType = body.game; r.game = null; r.lastLoser = null; }
+      if (r.gameType !== body.game) {
+        r.gameType = body.game; r.game = null; r.lastLoser = null;
+        // oletusaikaraja pelin mukaan (ellei vetäjä ole itse valinnut)
+        if (!r.turnLimitCustom) r.turnLimit = body.game === 'maija' ? 30 : 15;
+      }
       break;
     case 'sequences':
       needHost(); needLobby();
@@ -400,6 +404,7 @@ function handle(body) {
       const v = Number(body.sec);
       if (![0, 15, 30, 45, 60, 90].includes(v)) throw new G.GameError('Virheellinen aikaraja.');
       r.turnLimit = v;
+      r.turnLimitCustom = true;
       break;
     }
     case 'start':
