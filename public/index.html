@@ -399,6 +399,16 @@
   .game-mode .status { font-size: clamp(18px, 2.8vh, 30px); }
   .game-mode .actions button { font-size: clamp(16px, 2.2vh, 21px); padding-top: 9px; padding-bottom: 9px; }
   .game-mode .hand { padding-top: 18px; }
+  .lastround { position: fixed; z-index: 60; transform: translate(-50%, -50%); background: rgba(20,12,6,.94); border: 2px solid var(--gold); border-radius: 18px;
+    padding: 12px 16px; box-shadow: 0 16px 40px rgba(0,0,0,.6); text-align: center; animation: lrin .25s ease-out; transition: opacity .35s; max-width: 94vw; --cw: clamp(44px, 9vw, 78px); cursor: pointer; }
+  .lastround.out { opacity: 0; }
+  .lr-title { font-weight: 900; color: var(--gold); font-size: clamp(18px, 3vw, 26px); margin-bottom: 8px; }
+  .lr-cards { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .lr-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .lr-item.win .card { outline: 3px solid var(--gold2); outline-offset: 2px; box-shadow: 0 0 18px rgba(255,194,61,.6); }
+  .lr-name { font-size: 14px; font-weight: 700; max-width: calc(var(--cw) * 1.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lr-sub { margin-top: 8px; font-size: 15px; color: var(--muted); }
+  @keyframes lrin { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } }
   /* Musta Maija */
   .gamepick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .gamepick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; background: rgba(255,255,255,.06); color: var(--ink); border: 2px solid rgba(255,255,255,.12); box-shadow: none; border-radius: 14px; min-height: 0; }
@@ -1280,6 +1290,7 @@ function renderGame(conn) {
         ${spect ? `<span class="muted">Pääset mukaan seuraavaan peliin, kun vetäjä aloittaa sen.</span>` : R.host ? `<button id="again">Uusi peli</button><button id="lobby" class="ghost">Aulaan</button>`
           : `<span class="muted">Odotetaan, että vetäjä aloittaa uuden pelin…</span>`}
       </div>
+      <div class="row" style="margin-top:8px;justify-content:center"><button id="sumLeave" class="ghost small">🚪 Poistu huoneesta</button></div>
       ${scoresHTML()}
     </div></div>`;
   }
@@ -1322,6 +1333,7 @@ function renderGame(conn) {
   on('cont', () => { if (contRun) move({ type: 'play', cards: contRun.map(c => c.id) }); });
   on('again', () => api('start'));
   on('lobby', () => api('toLobby'));
+  on('sumLeave', () => leaveRoom('Poistutaanko huoneesta?'));
   on('showRules', showRules);
   on('resignBtn', () => { if (confirm('Luovutetaanko? Tietokone pelaa loppupelin puolestasi.')) api('resign'); });
   on('unresignBtn', () => api('unresign'));
@@ -1367,6 +1379,23 @@ function renderGame(conn) {
 const isMaijaCard = c => c && c.s === 'S' && c.r === 12;
 const mCard = (c, extra = '') => cardHTML(c, extra + (isMaijaCard(c) ? ' mmaija' : ''));
 const mName = c => isMaijaCard(c) ? 'Musta Maija' : cname(c);
+function mMaxBeats(g, hand, table) {
+  const v = c => c.r + (c.s === g.trump ? 20 : 0);
+  const ts = table.map((x, k) => k).filter(k => !isMaijaCard(table[k].c)).sort((a, b) => v(table[b].c) - v(table[a].c));
+  const cards = hand.filter(c => !isMaijaCard(c)).sort((a, b) => v(a) - v(b));
+  const owner = new Map();
+  const tryT = (t, seen) => {
+    for (const c of cards) {
+      if (seen.has(c.id) || !mCanBeat(g, c, table[t].c)) continue;
+      seen.add(c.id);
+      if (!owner.has(c.id) || tryT(owner.get(c.id), seen)) { owner.set(c.id, t); return true; }
+    }
+    return false;
+  };
+  for (const t of ts) tryT(t, new Set());
+  const out = {}; owner.forEach((t, id) => { out[t] = id; });
+  return out;
+}
 function mCanBeat(g, b, a) { return !isMaijaCard(a) && !isMaijaCard(b) && (b.s === a.s ? b.r > a.r : b.s === g.trump && a.s !== g.trump); }
 let mBeats = {}, mBeatKey = null, mShowLast = 0, mDim = null;
 // kaatokortin animaatio vain kerran (ei joka uudelleenpiirrolla)
@@ -1418,7 +1447,7 @@ function takeMaijaEvents(g) {
         if (e.maija) { setExpr(e.p, 'surprised', 3000); setTimeout(() => play('war'), 200); }
         break;
       case 'm_out': setExpr(e.p, 'happy', 4000); play('out'); break;
-      case 'm_maija': setExpr(e.p, 'sad', 0); if (!reduceMotion) endingUntil = Date.now() + 7000; setTimeout(() => { if (data && data.game) playEndingMaija(data.game, e.p); }, 400); break;
+      case 'm_maija': setExpr(e.p, 'sad', 0); mShowLast = Date.now() + 2600; if (!reduceMotion) endingUntil = Date.now() + 9200; setTimeout(() => { if (data && data.game) playEndingMaija(data.game, e.p); }, 2400); break;
       case 'timeout': setExpr(e.p, 'sad', 1500); break;
       case 'resign': setExpr(e.p, 'sad', 3000); flashBanner(`🏳️ ${data.room.seats[e.p] ? data.room.seats[e.p].name : 'Pelaaja'} luovutti`, 'tietokone jatkaa hänen puolestaan'); break;
     }
@@ -1547,8 +1576,10 @@ function renderMaija(conn) {
     const nb = Object.keys(mBeats).length, left = g.table.length - nb;
     const selOk = selected.length && selected.every(id => byId(id) && byId(id).s === byId(selected[0]).s) && selected.length <= (g.limit || 99);
     if (defending) {
+      const best = mMaxBeats(g, g.hand, g.table), bestN = Object.keys(best).length;
       actions += `<button id="mDefend" class="${left ? 'danger' : 'cont'}">${left ? `Otan ${left}` : phone ? '🛡️ Valmis' : '🛡️ Kaadoin kaikki'}</button>`;
-      actions += `<button id="mUndo" class="ghost" ${nb ? '' : 'disabled'}>Peru kaadot</button>`;
+      if (!nb && bestN) actions += `<button id="mAuto" class="ghost">${bestN === g.table.length ? (phone ? '✨ Kaikki' : '✨ Kaada kaikki') : `✨ Kaada ${bestN}`}</button>`;
+      else actions += `<button id="mUndo" class="ghost" ${nb ? '' : 'disabled'}>Peru kaadot</button>`;
     } else actions += `<button id="mAttack" ${attacking && selOk ? '' : 'disabled'}>⚔️ Hyökkää${attacking && selected.length ? ` (${selected.length})` : ''}</button>`;
   }
 
@@ -1561,7 +1592,8 @@ function renderMaija(conn) {
       <div class="row" style="margin-top:10px;justify-content:center">
         ${spect ? `<span class="muted">Pääset mukaan seuraavaan peliin, kun vetäjä aloittaa sen.</span>` : R.host ? `<button id="again">Uusi peli</button><button id="lobby" class="ghost">Aulaan</button>`
           : `<span class="muted">Odotetaan, että vetäjä aloittaa uuden pelin…</span>`}
-      </div>${scoresHTML()}</div></div>`;
+      </div>
+      <div class="row" style="margin-top:8px;justify-content:center"><button id="sumLeave" class="ghost small">🚪 Poistu huoneesta</button></div>${scoresHTML()}</div></div>`;
   }
 
   const handCards = g.hand.filter(c => !used.has(c.id));
@@ -1624,8 +1656,10 @@ function renderMaija(conn) {
     if (await api('move', { move: { type: 'defend', beats } })) { mBeats = {}; selected = []; }
   });
   on('mUndo', () => { mBeats = {}; selected = []; render(); });
+  on('mAuto', () => { mBeats = mMaxBeats(g, g.hand, g.table); selected = []; play('card'); render(); });
   on('again', () => api('start'));
   on('lobby', () => api('toLobby'));
+  on('sumLeave', () => leaveRoom('Poistutaanko huoneesta?'));
   on('showRules', showRules);
   on('resignBtn', () => { if (confirm('Luovutetaanko? Tietokone pelaa loppupelin puolestasi.')) api('resign'); });
   on('unresignBtn', () => api('unresign'));
@@ -1875,16 +1909,46 @@ function flashBanner(title, sub) {
 // ================= pelitapahtumat -> ilmeet ja animaatiot =================
 let lastEvn = null;
 const flyDest = {}; // kortti -> pelaaja, jolle se lentää pöydältä poistuessaan
+let p1Plays = [], p1LastWin = null; // keräysvaiheen viimeisen erän näyttämistä varten
+function showLastRound(items, title, sub) {
+  if (reduceMotion || !items.length) return;
+  const old = document.getElementById('lastRound'); if (old) old.remove();
+  const tb = document.querySelector('.table');
+  const r = tb ? tb.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  const el = document.createElement('div');
+  el.id = 'lastRound'; el.className = 'lastround';
+  const names = data && data.game ? data.game.players : [];
+  el.innerHTML = `<div class="lr-title">${esc(title)}</div>
+    <div class="lr-cards">${items.map(x => `<div class="lr-item ${x.win ? 'win' : ''}">${cardHTML(x.card)}<div class="lr-name">${esc(names[x.p] ? names[x.p].name.replace(' 🤖', '') : '')}</div></div>`).join('')}</div>
+    ${sub ? `<div class="lr-sub">${esc(sub)}</div>` : ''}`;
+  el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = (r.top + r.height / 2) + 'px';
+  el.onclick = () => el.remove();
+  document.body.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3500);
+}
 function takeNewEvents(g) {
   if (lastEvn == null || g.evn < lastEvn) { lastEvn = g.evn; return []; } // ensimmäinen lataus: ei animoida vanhaa
   const fresh = (g.events || []).filter(e => e.n > lastEvn);
   lastEvn = g.evn;
+  let ph = fresh.some(x => x.type === 'phase2') ? 'p1' : g.phase;
   for (const e of fresh) {
+    // keräysvaiheen pelatut kortit talteen viimeistä erää varten
+    if (e.type === 'play' && ph === 'p1' && e.cards && e.cards.length === 1) p1Plays.push({ p: e.p, card: e.cards[0] });
+    if (e.type === 'phase2') ph = 'p2';
+    if (e.type === 'win') { p1LastWin = { p: e.p, plays: p1Plays }; p1Plays = []; }
+    if (e.type === 'phase2') {
+      const ret = fresh.find(x => x.type === 'return');
+      const winHere = fresh.find(x => x.type === 'win');
+      const nm = i => (g.players[i] ? g.players[i].name.replace(' 🤖', '') : '');
+      if (ret) setTimeout(() => showLastRound(ret.items.map(x => ({ p: x.p, card: x.card })), 'Viimeinen erä', 'Tasapeli eikä kortteja sotaan – kortit palautettiin omistajille'), 250);
+      else if (winHere && p1LastWin) { const w = p1LastWin; setTimeout(() => showLastRound(w.plays.map(x => ({ ...x, win: x.p === w.p })), 'Viimeinen erä', `${nm(w.p)} voitti erän – kakkosvaihe alkaa`), 250); }
+      p1Plays = []; p1LastWin = null;
+    }
     switch (e.type) {
       case 'win': setExpr(e.p, 'happy', 2600); e.cards.forEach(c => flyDest[c.id] = e.p); break;
       case 'take': setExpr(e.p, 'sad', 2600); e.cards.forEach(c => flyDest[c.id] = e.p); break;
       case 'out': setExpr(e.p, 'happy', 4000); break;
-      case 'koira': setExpr(e.p, 'sad', 0); if (!reduceMotion) endingUntil = Date.now() + 9000; setTimeout(() => { if (data && data.game) playEnding(data.game, e.p); }, 350); break;
+      case 'koira': setExpr(e.p, 'sad', 0); if (!reduceMotion) endingUntil = Date.now() + 11500; setTimeout(() => { if (data && data.game) playEnding(data.game, e.p); }, 2400); break;
       case 'war': e.ps.forEach(p => setExpr(p, 'surprised', 1800)); break;
       case 'nostokoira': setExpr(e.p, 'sad', 3000); break;
       case 'skip': case 'timeout': setExpr(e.p, 'sad', 1500); break;
