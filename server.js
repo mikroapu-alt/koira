@@ -163,6 +163,9 @@ function startGame(r) {
 }
 
 function afterMove(r) {
+  // Keräysvaihe päättyi: viimeinen erä näytetään hetken ennen kuin peli jatkuu
+  if (r.game && r.game.phase === 'p2' && r.lastPhase === 'p1') r.holdUntil = Date.now() + 3800;
+  r.lastPhase = r.game ? r.game.phase : null;
   try { FX.scan(r); } catch (e) { console.error('fx:', e); }
   try { Stats.track(r); } catch (e) { console.error('stats:', e); }
   if (r.game && r.game.phase === 'over' && !r.scored) {
@@ -198,7 +201,7 @@ function scheduleTurnTimer(r) {
   if (!key) return;
   // Kaadon jälkeen kortit näkyvät pöydällä 3 s – annetaan se aika lisäksi
   const extra = g.phase === 'p2' && g.trick && g.trick.actions === 0 && g.lastTrick && g.lastTrick.kind === 'discard' ? 3000 : 0;
-  const ms = r.turnLimit * 1000 + extra;
+  const ms = r.turnLimit * 1000 + Math.max(extra, (r.holdUntil || 0) - Date.now());
   r.deadline = Date.now() + ms;
   r.turnTimer = setTimeout(() => {
     r.turnTimer = null;
@@ -250,7 +253,7 @@ function scheduleBot(r) {
     try { L(r).apply(g, t, L(r).botAction(g, t)); } catch (e) { console.error('botti:', e); return; }
     afterMove(r);
     broadcast(r);
-  }, afterDiscard ? Math.max(BOT_DELAY, 3000) : afterDefend ? Math.max(BOT_DELAY, 2200) : BOT_DELAY);
+  }, Math.max(afterDiscard ? Math.max(BOT_DELAY, 3000) : afterDefend ? Math.max(BOT_DELAY, 2200) : BOT_DELAY, (r.holdUntil || 0) - Date.now()));
 }
 
 // ---------------------------------------------------------------- toiminnot
@@ -355,15 +358,24 @@ function handle(body) {
         const s = r.seats[me];
         s.left = true; s.bot = true; s.resigned = false; s.afk = false; s.token = 'left:' + token();
         sysChat(r, '🚪', `${s.name} poistui pelistä – tietokone jatkaa hänen puolestaan.`);
-        if (!r.seats.some(x => !x.bot) && !(r.spectators || []).length) {
+        if (!r.seats.some(x => !x.origBot && !x.left) && !(r.spectators || []).length) {
           clearTimeout(r.turnTimer); clearTimeout(r.autoTimer); clearTimeout(r.botTimer);
           rooms.delete(r.code);
         }
         break;
       }
+      if (r.game && r.game.phase === 'over') {
+        // Pelin loppuruudusta: paikka merkitään poistuneeksi (siivotaan ennen seuraavaa peliä),
+        // jotta muiden yhteenveto ei katoa. Vetäjyys siirtyy heti seuraavalle.
+        const s = r.seats[me];
+        s.left = true; s.bot = true; s.token = 'left:' + token();
+        sysChat(r, '🚪', `${s.name} poistui huoneesta.`);
+        if (!r.seats.some(x => !x.origBot && !x.left) && !(r.spectators || []).length) rooms.delete(r.code);
+        break;
+      }
       r.seats.splice(me, 1);
       r.game = null;
-      if (!r.seats.some(s => !s.bot)) rooms.delete(r.code);
+      if (!r.seats.some(s => !s.origBot && !s.left) && !(r.spectators || []).length) rooms.delete(r.code);
       break;
     }
     case 'avatar': {
