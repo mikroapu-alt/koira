@@ -418,6 +418,11 @@
   .gamepick .gp-ico { font-size: 30px; line-height: 1.1; }
   .gamepick b { font-size: 18px; }
   .gamepick small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .deckpick { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
+  .deckpick > span { color: var(--muted); font-weight: 700; font-size: 15px; }
+  .deckpick button { flex: 1; padding: 7px 8px; font-size: 15px; background: rgba(255,255,255,.06); color: var(--ink); border: 2px solid rgba(255,255,255,.12); box-shadow: none; border-radius: 12px; min-height: 0; }
+  .deckpick button.on { border-color: var(--gold); background: rgba(255,159,28,.16); }
+  .deckpick button:disabled { opacity: 1; cursor: default; } .deckpick button:disabled:not(.on) { opacity: .5; }
   .rl-game { font-size: 13px; color: var(--muted); margin-left: 4px; }
   .card.mmaija { background: linear-gradient(160deg, #fff 0%, #e9e4ff 55%, #cfc6ef 100%); box-shadow: inset 0 0 0 calc(var(--cw) * .045) #1a1a1a, 0 3px 8px rgba(0,0,0,.35); }
   .card.mmaija::after { content: 'MUSTA MAIJA'; position: absolute; left: 0; right: 0; top: 56%; text-align: center; font-size: calc(var(--cw) * .11); font-weight: 900; letter-spacing: .5px; color: #1a1a1a; }
@@ -1147,6 +1152,9 @@ function renderLobby(conn) {
             <button data-game="koira" class="${maija ? '' : 'on'}" ${R.host ? '' : 'disabled'}><span class="gp-ico">🐕</span><b>Koira</b><small>Keräys ja kaato · 3–12</small></button>
             <button data-game="maija" class="${maija ? 'on' : ''}" ${R.host ? '' : 'disabled'}><span class="gp-ico">🖤</span><b>Musta Maija</b><small>Hyökkäys ja puolustus · 3–6</small></button>
           </div>
+          ${maija ? '' : `<div class="deckpick" role="group" aria-label="Pakkoja"><span>Pakkoja</span>
+            <button data-decks="1" class="${R.decks !== 2 ? 'on' : ''}" ${R.host ? '' : 'disabled'}>🂠 1 pakka</button>
+            <button data-decks="2" class="${R.decks === 2 ? 'on' : ''}" ${R.host ? '' : 'disabled'}>🂠🂠 2 pakkaa</button></div>`}
           ${R.host ? `<button id="start" class="go" ${R.seats.length < 3 ? 'disabled' : ''}>Aloita peli</button>
             ${R.seats.length < 3 ? '<div class="muted" style="margin-top:10px">Tarvitaan vähintään 3 pelaajaa. Kutsu kavereita tai lisää botteja.</div>' : ''}`
           : `<div style="font-size:21px">Odotetaan, että <b>${esc(hostName)}</b> aloittaa pelin…</div>`}
@@ -1160,6 +1168,7 @@ function renderLobby(conn) {
     catch { prompt('Kopioi linkki:', link); }
   });
   on('addBot', () => api('addBot'));
+  if (R.host) $app.querySelectorAll('[data-decks]').forEach(b => b.onclick = () => { if (Number(b.dataset.decks) !== (R.decks || 1)) api('decks', { n: Number(b.dataset.decks) }); });
   if (R.host) $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { if (b.dataset.game !== R.gameType) api('gameType', { game: b.dataset.game }); });
   on('start', () => api('start'));
   on('lobbySettings', showLobbySettings);
