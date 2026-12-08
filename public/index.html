@@ -524,6 +524,20 @@
   .pile .empty { position: absolute; bottom: 0; left: 0; width: 34px; height: 46px; border-radius: 5px; border: 2px dashed rgba(255,255,255,.18); }
   .pile b { position: absolute; left: 0; width: 34px; bottom: 12px; text-align: center; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; z-index: 2; }
   .pile.inline { display: inline-block; vertical-align: bottom; margin-right: 10px; }
+  /* tiiviit vastustajaruudut: merkit pieninä kuvakkeina samalla rivillä */
+  .opp .cstats { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; }
+  .opp .ib { font-size: 12px; line-height: 1; padding: 2px 5px; border-radius: 99px; background: rgba(255,255,255,.14); color: var(--ink); font-weight: 700; }
+  .opp .ib.red { background: rgba(214,40,40,.45); } .opp .ib.gold { background: rgba(255,159,28,.4); }
+  .opp .ibtn { padding: 1px 6px !important; font-size: 14px !important; min-height: 0 !important; line-height: 1.3; background: rgba(255,255,255,.16); color: var(--ink); box-shadow: none; border-radius: 8px; }
+  .opp .ibtn.takebtn { background: var(--gold); }
+  @media (max-width: 600px) {
+    .game-mode .opp { padding: 4px 6px !important; gap: 5px !important; }
+    .game-mode .opp .av-chip { width: 30px; height: 30px; }
+    .opp .cstats { gap: 2px 4px; font-size: 13px !important; }
+    .opp .cstats .hpile { margin-left: 1px; }
+    .opp .ib { font-size: 11px; padding: 1px 4px; }
+    .opp .ibtn { font-size: 13px !important; padding: 0 5px !important; }
+  }
   /* yli 6 pelaajaa: vastustajat tiiviiksi ruudukoksi */
   @media (min-width: 601px) {
     .game-mode.many .opps { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; align-self: stretch; }
@@ -1184,22 +1198,26 @@ function renderGame(conn) {
   const oppHTML = order.map(i => {
     const p = P[i], seat = R.seats[i] || {};
     const badges = [];
-    if (g.turn === i) badges.push('<span class="badge gold">vuorossa</span>');
-    if (p.out && p.place) badges.push(`<span class="badge">sija ${p.place}</span>`);
-    if (g.loser === i) badges.push('<span class="badge red">KOIRA 🐕</span>');
-    if (g.trumpHolder === i && g.phase === 'p1') badges.push('<span class="badge" title="Sai pakan viimeisen kortin">valttikortti</span>');
-    if (seat.resigned) badges.push('<span class="badge">luovutti</span>');
-    if (seat.afk) badges.push('<span class="badge">😴 poissa</span>');
-    if (seat.left) badges.push('<span class="badge">🚪 poistui</span>');
-    else if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
-    else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
-    const hostBtn = R.host && !seat.origBot && !seat.resigned && !seat.afk && !seat.left && (!seat.connected || seat.bot) && g.phase !== 'over'
-      ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
+    const B = (long, short, cls = '') => compact ? `<span class="ib ${cls}" title="${long}">${short}</span>` : `<span class="badge ${cls}">${long}</span>`;
+    if (g.turn === i && !compact) badges.push('<span class="badge gold">vuorossa</span>');
+    if (p.out && p.place) badges.push(B(`sija ${p.place}`, `${p.place}.`));
+    if (g.loser === i) badges.push(B('KOIRA 🐕', '🐕', 'red'));
+    if (g.trumpHolder === i && g.phase === 'p1') badges.push(B('valttikortti', '🃏'));
+    if (seat.resigned) badges.push(B('luovutti', '🏳️'));
+    if (seat.afk) badges.push(B('😴 poissa', '😴'));
+    if (seat.left) badges.push(B('🚪 poistui', '🚪'));
+    else if (seat.bot && !seat.origBot) badges.push(B('botti pelaa', '🤖'));
+    else if (!seat.connected) badges.push(B('poissa', '📵', 'red'));
+    const canBotify = R.host && !seat.origBot && !seat.resigned && !seat.afk && !seat.left && (!seat.connected || seat.bot) && g.phase !== 'over';
+    const hostBtn = !canBotify ? '' : compact ? `<button class="ibtn" data-botify="${i}" title="${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}">${seat.bot ? '↩️' : '🤖'}</button>`
+      : `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>`;
+    const canTake = spect && R.spectator && seat.bot && (seat.origBot || seat.resigned || seat.left) && !p.out && g.phase !== 'over';
     return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
       <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}${R.lastLoser === p.name ? ' <span title="Viime pelin koira">🐕</span>' : ''}</div>
-      <div class="stats">🂠 ${p.hand}${compact ? '' : ' kädessä'}${g.phase === 'p1' && !compact ? ` · ${p.won} kerätty` : ''}${g.phase === 'p1' && compact ? hpileHTML(p.won) : ''}</div>
+      ${compact ? `<div class="stats cstats">🂠 ${p.hand}${g.phase === 'p1' ? hpileHTML(p.won) : ''}${badges.join('')}${hostBtn}${canTake ? `<button class="ibtn takebtn" data-takeseat="${i}" title="Pelaa tällä paikalla">🙋</button>` : ''}</div>`
+      : `<div class="stats">🂠 ${p.hand} kädessä${g.phase === 'p1' ? ` · ${p.won} kerätty` : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
-      ${spect && R.spectator && seat.bot && (seat.origBot || seat.resigned || seat.left) && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
+      ${canTake ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 Pelaa tällä paikalla</button></div>` : ''}`}
       ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div>
       ${g.phase === 'p1' && !compact ? pileHTML(p.won) : ''}</div>`;
   }).join('');
@@ -1209,7 +1227,7 @@ function renderGame(conn) {
   if (g.phase === 'p1') {
     side = `<div class="side">${deckHTML(g.deck)}</div>
       <div class="side">${g.trump ? cardHTML(g.trump, 'trumpcard') + '<div>Valttisi (piilossa)</div>'
-        : g.trumpSet ? cardHTML(null, 'trumpcard') + `<div>Valtti: ${esc(P[g.trumpHolder].name)}</div>` : '<div>Valtti: ?</div>'}</div>`;
+        : g.trumpSet ? cardHTML(null, 'trumpcard') + `<div>Valtti: ${g.trumpHolder != null && P[g.trumpHolder] ? esc(P[g.trumpHolder].name) : 'pakassa'}</div>` : '<div>Valtti: ?</div>'}</div>`;
   } else if (g.trump) {
     const red = g.trump.s === 'H' || g.trump.s === 'D';
     side = `<div class="side"><div class="bigsuit" style="color:${red ? 'var(--red)' : 'var(--black)'}">${SUIT[g.trump.s]}</div><div>Valtti</div></div>`;
@@ -1527,25 +1545,29 @@ function renderMaija(conn) {
   else for (let k = 1; k < g.n; k++) order.push((me + k) % g.n);
   const oppHTML = order.map(i => {
     const p = P[i], seat = R.seats[i] || {};
-    const badges = [];
+    const badges = [], compact = phone;
+    const B = (long, short, cls = '') => compact ? `<span class="ib ${cls}" title="${long}">${short}</span>` : `<span class="badge ${cls}">${long}</span>`;
     if (g.phase !== 'over' && !p.out) {
-      if (g.att === i) badges.push('<span class="badge gold">hyökkää</span>');
-      if (g.def === i) badges.push('<span class="badge red">puolustaa</span>');
+      if (g.att === i) badges.push(B('hyökkää', '⚔️', 'gold'));
+      if (g.def === i) badges.push(B('puolustaa', '🛡️', 'red'));
     }
-    if (p.out && p.place) badges.push(`<span class="badge">sija ${p.place}</span>`);
-    if (g.loser === i) badges.push('<span class="badge red">MUSTA MAIJA 🖤</span>');
-    if (seat.resigned) badges.push('<span class="badge">luovutti</span>');
-    if (seat.afk) badges.push('<span class="badge">😴 poissa</span>');
-    if (seat.left) badges.push('<span class="badge">🚪 poistui</span>');
-    else if (seat.bot && !seat.origBot) badges.push('<span class="badge">botti pelaa</span>');
-    else if (!seat.connected) badges.push('<span class="badge red">poissa</span>');
-    const hostBtn = R.host && !seat.origBot && !seat.resigned && !seat.afk && !seat.left && (!seat.connected || seat.bot) && g.phase !== 'over'
-      ? `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>` : '';
+    if (p.out && p.place) badges.push(B(`sija ${p.place}`, `${p.place}.`));
+    if (g.loser === i) badges.push(B('MUSTA MAIJA 🖤', '🖤', 'red'));
+    if (seat.resigned) badges.push(B('luovutti', '🏳️'));
+    if (seat.afk) badges.push(B('😴 poissa', '😴'));
+    if (seat.left) badges.push(B('🚪 poistui', '🚪'));
+    else if (seat.bot && !seat.origBot) badges.push(B('botti pelaa', '🤖'));
+    else if (!seat.connected) badges.push(B('poissa', '📵', 'red'));
+    const canBotify = R.host && !seat.origBot && !seat.resigned && !seat.afk && !seat.left && (!seat.connected || seat.bot) && g.phase !== 'over';
+    const hostBtn = !canBotify ? '' : compact ? `<button class="ibtn" data-botify="${i}" title="${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}">${seat.bot ? '↩️' : '🤖'}</button>`
+      : `<div style="margin-top:5px"><button class="small ghost" data-botify="${i}">${seat.bot ? 'Palauta pelaajalle' : 'Korvaa botilla'}</button></div>`;
+    const canTake = spect && R.spectator && seat.bot && (seat.origBot || seat.resigned || seat.left) && !p.out && g.phase !== 'over';
     return `<div class="opp ${g.turn === i ? 'turn' : ''} ${p.out ? 'out' : ''}" data-p="${i}">${avatarHTML(i, 'chip', g.turn === i)}<div class="oppmain">
       <div class="name ${seat.resigned ? 'resigned' : ''}">${seat.resigned ? '<span class="rx">✕</span>' : ''}${esc(phone ? p.name.replace(' 🤖', '') : p.name)}${R.lastLoser === p.name ? ' <span title="Viime pelin Musta Maija">🖤</span>' : ''}</div>
-      <div class="stats">🂠 ${p.hand}${phone ? '' : ' kädessä'}</div>
+      ${compact ? `<div class="stats cstats">🂠 ${p.hand}${badges.join('')}${hostBtn}${canTake ? `<button class="ibtn takebtn" data-takeseat="${i}" title="Pelaa tällä paikalla">🙋</button>` : ''}</div>`
+      : `<div class="stats">🂠 ${p.hand} kädessä</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
-      ${spect && R.spectator && seat.bot && (seat.origBot || seat.resigned || seat.left) && !p.out && g.phase !== 'over' ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 ${phone ? 'Pelaa' : 'Pelaa tällä paikalla'}</button></div>` : ''}
+      ${canTake ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 Pelaa tällä paikalla</button></div>` : ''}`}
       ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div></div>`;
   }).join('');
 
@@ -1969,6 +1991,7 @@ function takeNewEvents(g) {
       case 'war': e.ps.forEach(p => setExpr(p, 'surprised', 1800)); break;
       case 'nostokoira': setExpr(e.p, 'sad', 3000); break;
       case 'skip': case 'timeout': setExpr(e.p, 'sad', 1500); break;
+      case 'left': if (g.players[e.p]) flashBanner(`🚪 ${g.players[e.p].name.replace(' 🤖', '')} poistui`, e.to === 'deck' ? `${e.n} korttia sekoitettiin pakkaan` : `${e.n} korttia kaatopinoon`); break;
       case 'discard': e.cards.forEach(c => delete flyDest[c.id]); break;
       case 'return': e.items.forEach(x => flyDest[x.card.id] = x.p); break;
       case 'resign': setExpr(e.p, 'sad', 3000); flashBanner(`🏳️ ${data.room.seats[e.p] ? data.room.seats[e.p].name : 'Pelaaja'} luovutti`, 'tietokone jatkaa hänen puolestaan'); break;
