@@ -142,7 +142,7 @@ function recordScores(r) {
     const tbl = r.gameType === 'maija' ? r.mscores : r.scores;
     const s = tbl[name] || (tbl[name] = { games: 0, wins: 0, losses: 0, points: 0 });
     s.games++;
-    s.points += g.n - 1 - idx; // 1. sija = n-1 pistettä, koira = 0
+    s.points += g.placements.length - 1 - idx; // 1. sija = n-1 pistettä, koira = 0 (poistuneet eivät mukana)
     if (idx === 0) s.wins++;
     if (p === g.loser) s.losses++;
     // voittoputki
@@ -361,7 +361,13 @@ function handle(body) {
         // Kesken pelin: tietokone jatkaa poistuneen puolesta, paikan voi ottaa katsoja
         const s = r.seats[me];
         s.left = true; s.bot = true; s.resigned = false; s.afk = false; s.token = 'left:' + token();
-        sysChat(r, '🚪', `${s.name} poistui pelistä – tietokone jatkaa hänen puolestaan.`);
+        if (r.gameType !== 'maija' && !r.game.players[me].out) {
+          // Koira: poistunut lähtee pelistä – kortit pakkaan (vaihe 1) tai kaatopinoon (vaihe 2)
+          const ph = r.game.phase;
+          G.removePlayer(r.game, me);
+          sysChat(r, '🚪', `${s.name} poistui pelistä – kortit ${ph === 'p1' ? 'sekoitettiin pakkaan' : 'menivät kaatopinoon'}.`);
+          afterMove(r);
+        } else sysChat(r, '🚪', `${s.name} poistui pelistä – tietokone jatkaa hänen puolestaan.`);
         if (!r.seats.some(x => !x.origBot && !x.left) && !(r.spectators || []).length) {
           clearTimeout(r.turnTimer); clearTimeout(r.autoTimer); clearTimeout(r.botTimer);
           rooms.delete(r.code);

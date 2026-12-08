@@ -123,7 +123,7 @@ async function finish(r) {
   const g = r.game, gs = r.gs;
   if (!g || !gs || g.phase !== 'over') return;
   const ms = Date.now() - gs.t0;
-  const accs = r.seats.map((s, i) => ({ s, i })).filter(x => x.s.account);
+  const accs = r.seats.map((s, i) => ({ s, i })).filter(x => x.s.account && g.placements.includes(x.i)); // poistuneet eivät saa tilastoa
   if (!accs.length) return;
   if (gs.maija) return finishMaija(r, g, gs, accs, ms);
   const keys = accs.map(x => 'stats:' + x.s.account);

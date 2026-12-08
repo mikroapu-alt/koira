@@ -85,7 +85,7 @@ function newGame(names, opts = {}) {
 
 // ---------------------------------------------------------------- vaihe 1
 function startTrickP1(st, from) {
-  const order = rotation(st, from, i => st.players[i].hand.length > 0);
+  const order = rotation(st, from, i => !st.players[i].out && st.players[i].hand.length > 0);
   if (order.length === 0) return toPhase2(st);
   st.trick = { order, plays: [], rounds: [], pot: [] };
   st.turn = order[0];
@@ -116,10 +116,16 @@ function p1Action(st, p, a) {
   t.pot.push(card);
   ev(st, { type: 'play', p, cards: [card], risk: a.type === 'risk' });
   if (t.plays.length < t.order.length) { st.turn = t.order[t.plays.length]; return; }
+  return resolveP1(st);
+}
 
-  // Kaikki pelanneet: ratkaise
-  const max = Math.max(...t.plays.map(x => x.cards[0].r));
-  const tied = t.plays.filter(x => x.cards[0].r === max).map(x => x.p);
+// Kaikki pelanneet: ratkaise tikki (poistuneiden pelaajien kortit jäävät pottiin, mutta he eivät voi voittaa)
+function resolveP1(st) {
+  const t = st.trick;
+  const live = t.plays.filter(x => !st.players[x.p].out);
+  if (!live.length) { st.trick = null; return startTrickP1(st, nextActive(st, st.dealer)); }
+  const max = Math.max(...live.map(x => x.cards[0].r));
+  const tied = live.filter(x => x.cards[0].r === max).map(x => x.p);
   let winner;
   if (tied.length > 1) {
     const cont = tied.filter(i => canPlayP1(st, i));
@@ -147,7 +153,7 @@ function p1Action(st, p, a) {
   st.trick = null;
   refill(st, winner);
   // Viimeinen erä pelattu: jonkun kortit loppuivat -> vaihe 2
-  const empty = st.deck.length === 0 ? st.players.findIndex(x => x.hand.length === 0) : -1;
+  const empty = st.deck.length === 0 ? st.players.findIndex(x => !x.out && x.hand.length === 0) : -1;
   if (empty >= 0) {
     log(st, `${st.players[empty].name}: kortit loppuivat – viimeinen erä pelattu, vaihe 1 päättyy.`);
     return toPhase2(st);
@@ -160,6 +166,7 @@ function endPhase1(st, p, war) {
   const t = st.trick;
   const back = [];
   for (const pl of [...t.rounds.flat(), ...t.plays]) {
+    if (st.players[pl.p].out) { st.discard += pl.cards.length; continue; } // poistuneen kortit pois pelistä
     st.players[pl.p].won.push(...pl.cards);
     pl.cards.forEach(c => back.push({ p: pl.p, card: c }));
   }
@@ -171,7 +178,7 @@ function endPhase1(st, p, war) {
 
 function drawOne(st, i) {
   if (!st.deck.length) return;
-  if (st.deck.length === 1) {
+  if (st.deck.length === 1 && !st.trump) {
     st.trump = st.deck.pop();
     st.trumpHolder = i;
     log(st, `${st.players[i].name} sai pakan viimeisen kortin – se on valttikortti (piilossa).`);
@@ -185,8 +192,9 @@ function refill(st, from) {
   for (let k = 0; k < st.n && st.deck.length; k++) {
     const i = (from + k) % st.n;
     const h = st.players[i].hand;
+    if (st.players[i].out) continue;
     while (h.length < HAND_SIZE && st.deck.length) {
-      if (st.deck.length === 1) {
+      if (st.deck.length === 1 && !st.trump) {
         st.trump = st.deck.pop();
         st.trumpHolder = i;
         log(st, `${st.players[i].name} sai pakan viimeisen kortin – se on valttikortti (piilossa).`);
@@ -199,19 +207,27 @@ function refill(st, from) {
 }
 
 function toPhase2(st) {
-  if (st.trump) st.players[st.trumpHolder].won.push(st.trump);
+  // Pakkaa voi olla jäljellä, jos poistuneen kortit palautettiin pakkaan: ne poistuvat pelistä
+  if (st.deck.length) {
+    if (!st.trump) { st.trump = st.deck.shift(); st.trumpHolder = null; }
+    st.discard += st.deck.length; st.deck = [];
+  }
+  if (st.trump && st.trumpHolder != null) st.players[st.trumpHolder].won.push(st.trump);
   st.phase = 'p2';
   st.trick = null;
   st.lastTrick = null;
-  log(st, `Vaihe 2 alkaa! Valtti on ${SUIT_SYM[st.trump.s]} (${cardName(st.trump)}, ${st.players[st.trumpHolder].name}). ${st.players[(st.trumpHolder + 1) % st.n].name} aloittaa.`);
+  const lead0 = nextActive(st, st.trumpHolder != null ? st.trumpHolder : st.dealer);
+  log(st, `Vaihe 2 alkaa! Valtti on ${SUIT_SYM[st.trump.s]} (${cardName(st.trump)}${st.trumpHolder != null ? ', ' + st.players[st.trumpHolder].name : ''}). ${st.players[lead0].name} aloittaa.`);
   st.players.forEach(p => {
+    if (p.out) return;
     p.hand = p.won.concat(p.hand); p.won = [];
     // Ilman kortteja jäänyt ei pääse pois, vaan on "nostokoira" ja joutuu nostamaan
     if (p.hand.length === 0) log(st, `${p.name} ei saanut yhtään korttia – nostokoira! Joutuu nostamaan.`);
   });
   ev(st, { type: 'phase2' });
-  st.players.forEach((p, i) => { if (p.hand.length === 0) ev(st, { type: 'nostokoira', p: i }); });
-  const lead = nextActive(st, st.trumpHolder); // valtinsaajasta seuraava aloittaa
+  st.players.forEach((p, i) => { if (!p.out && p.hand.length === 0) ev(st, { type: 'nostokoira', p: i }); });
+  if (activeCount(st) <= 1) return finish(st);
+  const lead = lead0; // valtinsaajasta seuraava aloittaa
   startTrickP2(st, lead);
 }
 
@@ -390,6 +406,56 @@ function finish(st) {
   }
 }
 
+// ---------------------------------------------------------------- pelaaja poistuu
+// Vaihe 1: poistuneen kortit sekoitetaan pakkaan. Vaihe 2: kortit kaatopinoon. Poistunut ei saa sijoitusta.
+function removePlayer(st, p, rnd = Math.random) {
+  const pl = st.players[p];
+  if (!pl || pl.out || st.phase === 'over') return;
+  const cards = pl.hand.concat(pl.won);
+  pl.hand = []; pl.won = []; pl.out = true; pl.left = true;
+  if (st.phase === 'p1') {
+    if (st.trump && st.trumpHolder === p) { cards.push(st.trump); st.trumpHolder = null; } // valttimaa pysyy, kortti pakkaan
+    for (const c of cards) st.deck.splice(1 + Math.floor(rnd() * st.deck.length), 0, c); // pakan pohjakortti ennallaan
+    log(st, `🚪 ${pl.name} poistui – hänen korttinsa (${cards.length}) sekoitettiin pakkaan.`);
+    ev(st, { type: 'left', p, n: cards.length, to: 'deck' });
+    if (activeCount(st) <= 1) { st.trick = null; return finish(st); }
+    const t = st.trick;
+    if (t) {
+      const k = t.order.indexOf(p);
+      if (k >= t.plays.length) t.order.splice(k, 1); // ei vielä pelannut tällä kierroksella
+      if (t.plays.length >= t.order.length) return resolveP1(st);
+      st.turn = t.order[t.plays.length];
+    }
+    return;
+  }
+  st.discard += cards.length;
+  log(st, `🚪 ${pl.name} poistui – hänen korttinsa (${cards.length}) menivät kaatopinoon.`);
+  ev(st, { type: 'left', p, n: cards.length, to: 'discard' });
+  const t = st.trick;
+  if (activeCount(st) <= 1) {
+    if (t) st.discard += t.plays.reduce((n, x) => n + x.cards.length, 0);
+    st.trick = null;
+    return finish(st);
+  }
+  if (!t) return;
+  t.need = Math.min(t.need, activeCount(st));
+  const next = st.turn === p ? nextActive(st, p) : st.turn;
+  if (t.plays.length && t.plays.length >= t.need) {
+    const n = t.plays.reduce((s2, x) => s2 + x.cards.length, 0);
+    st.discard += n;
+    st.trickNo = (st.trickNo || 0) + 1;
+    st.lastTrick = { phase: 2, kind: 'discard', who: next, plays: t.plays, no: st.trickNo };
+    ev(st, { type: 'discard', p: next, cards: t.plays.flatMap(x => x.cards) });
+    st.trick = null;
+    log(st, `Kaato! ${st.players[next].name} aloittaa seuraavan.`);
+    return startTrickP2(st, next);
+  }
+  if (st.turn === p) {
+    if (!t.plays.length) { st.trick = null; return startTrickP2(st, next); }
+    st.turn = next;
+  }
+}
+
 // ---------------------------------------------------------------- julkinen rajapinta
 function apply(st, p, a) {
   if (!a || typeof a !== 'object') fail('Virheellinen siirto.');
@@ -416,7 +482,7 @@ function view(st, me, opts = {}) {
     decks: st.decks || 1,
     dealer: st.dealer,
     players: st.players.map((p, i) => ({
-      name: p.name, hand: p.hand.length, won: p.won.length, out: p.out,
+      name: p.name, hand: p.hand.length, won: p.won.length, out: p.out, left: !!p.left,
       place: st.placements.indexOf(i) + 1 || null,
     })),
     hands: opts.reveal ? st.players.map(p => sortHand(p.hand, st.phase === 'p1' ? null : st.trump && st.trump.s)) : null,
@@ -528,7 +594,7 @@ function autoMove(st, p) {
 }
 
 module.exports = {
-  autoMove, canBeat, autoTake, resign,
+  autoMove, canBeat, autoTake, resign, removePlayer,
   newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, canContinueRun, cardName, GameError,
   SUIT_SYM, makeDeck, MAX_PLAYERS,
 };

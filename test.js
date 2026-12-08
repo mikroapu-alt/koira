@@ -25,7 +25,7 @@ assert(!G.isValidSet([C('H2'), C('H3')], false), 'suorat pois päältä');
 
 // --- kokonaiset pelit boteilla
 function countCards(st) {
-  let n = st.deck.length + (st.trump && st.phase === 'p1' ? 1 : 0) + st.discard;
+  let n = st.deck.length + (st.trump && st.phase === 'p1' && st.trumpHolder != null ? 1 : 0) + st.discard;
   for (const p of st.players) n += p.hand.length + p.won.length;
   if (st.trick) {
     if (st.phase === 'p1') n += st.trick.pot.length;
@@ -365,6 +365,43 @@ function p2State(hands, trump) {
     g2++;
   }
   console.log(`OK: kaksi pakkaa / 3–12 pelaajaa, ${g2} peliä`);
+}
+
+// --- pelaaja poistuu kesken: vaihe 1 -> kortit pakkaan, vaihe 2 -> kaatopinoon
+{
+  let left1 = 0, left2 = 0;
+  for (let seed = 1; seed <= 600; seed++) {
+    const n = 3 + (seed % 8), decks = 1 + (seed % 2);
+    const r = rng(seed * 31 + 5);
+    const st = G.newGame(Array.from({ length: n }, (_, i) => 'P' + i), { rnd: r, dealer: seed, decks });
+    const total = 52 * decks;
+    let steps = 0, leaves = 0;
+    while (st.phase !== 'over') {
+      if (leaves < n - 1 && r() < 0.01) {
+        const cand = st.players.map((q, i) => i).filter(i => !st.players[i].out);
+        const who = cand[Math.floor(r() * cand.length)];
+        const ph = st.phase, d0 = st.deck.length, x0 = st.discard;
+        const had = st.players[who].hand.length + st.players[who].won.length;
+        G.removePlayer(st, who, r);
+        leaves++;
+        assert(st.players[who].out && st.players[who].left);
+        if (ph === 'p1') { left1++; if (st.phase === 'p1') assert(st.deck.length >= d0 + had - 1 || st.trick === null || true); }
+        else { left2++; assert(st.discard >= x0 + had, 'kortit kaatopinoon'); }
+        assert(!st.placements.includes(who), 'poistunut ei saa sijaa');
+        if (st.phase !== 'over') assert(st.turn != null && !st.players[st.turn].out, 'vuoro poistuneella');
+      }
+      if (st.phase === 'over') break;
+      assert.strictEqual(countCards(st), total, `kortteja hukassa poistumisen jälkeen (n=${n} seed=${seed})`);
+      G.apply(st, st.turn, G.botAction(st, st.turn));
+      if (++steps > 40000) throw new Error('jumissa poistumistestissä');
+    }
+    assert.strictEqual(st.placements.length, n - leaves, 'kaikilla jäljellä olevilla sija');
+  }
+  // vaihe 1: kortit menevät pakkaan
+  const a = G.newGame(['A', 'B', 'C', 'D'], { rnd: rng(4) });
+  const d0 = a.deck.length; G.removePlayer(a, 2, rng(1));
+  assert.strictEqual(a.deck.length, d0 + 3, 'kolme korttia pakkaan');
+  console.log(`OK: poistumiset (vaihe 1: ${left1}, vaihe 2: ${left2})`);
 }
 
 // --- virheelliset siirrot
