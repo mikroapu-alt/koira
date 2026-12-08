@@ -33,10 +33,12 @@ function code() {
   return c;
 }
 const token = () => crypto.randomBytes(16).toString('hex');
-const BOT_NAMES = ['Minni', 'Nita', 'Lucky', 'Tara', 'Duffe'];
+const BOT_NAMES = ['Minni', 'Nita', 'Lucky', 'Tara', 'Duffe', 'Musti', 'Rekku', 'Halli', 'Peni', 'Ressu', 'Haukku', 'Tessu'];
 // Naamat: ihmiset valitsevat itse, botit ovat koiria
 const HUMAN_AVATARS = ['mies', 'nainen', 'nuorimies', 'nuorinainen', 'vaari', 'mummo'];
-const BOT_AVATAR = { Minni: 'minni', Nita: 'nita', Lucky: 'lucky', Tara: 'tara', Duffe: 'duffe' };
+const BOT_AVATAR = { Minni: 'minni', Nita: 'nita', Lucky: 'lucky', Tara: 'tara', Duffe: 'duffe', Musti: 'lucky', Rekku: 'duffe', Halli: 'tara', Peni: 'nita', Ressu: 'minni', Haukku: 'lucky', Tessu: 'nita' };
+// Paikkoja: Koirassa 12, Mustassa Maijassa 6
+const maxSeats = r => (r.gameType === 'maija' ? 6 : 12);
 function pickAvatar(r, wanted) {
   if (HUMAN_AVATARS.includes(wanted)) return wanted;
   const used = new Set(r.seats.map(s => s.avatar));
@@ -49,7 +51,7 @@ function cleanName(s) {
 
 function createRoom() {
   const r = {
-    code: code(), seats: [], game: null, gameType: 'koira', sequences: true, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
+    code: code(), seats: [], game: null, gameType: 'koira', sequences: true, decks: 1, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
     scores: {}, mscores: {}, clients: new Set(), botTimer: null, touched: Date.now(),
   };
   rooms.set(r.code, r);
@@ -74,7 +76,7 @@ function dropLeft(r) { r.seats = r.seats.filter(s => !s.left); }
 // Katsojat pääsevät mukaan seuraavaan peliin
 function promoteSpectators(r) {
   r.spectators = r.spectators || [];
-  while (r.spectators.length && r.seats.length < 6) {
+  while (r.spectators.length && r.seats.length < maxSeats(r)) {
     const sp = r.spectators.shift();
     r.seats.push({ name: sp.name, token: sp.token, bot: false, avatar: pickAvatar(r, sp.avatar), account: sp.account });
   }
@@ -100,6 +102,8 @@ function roomView(r, me, spec) {
       spectators: (r.spectators || []).map(s => s.name),
       host: isHost(r, me),
       sequences: r.sequences,
+      decks: r.decks || 1,
+      maxSeats: maxSeats(r),
       gameType: r.gameType || 'koira',
       status: r.game ? 'game' : 'lobby',
       seats: r.seats.map((s, i) => ({ name: s.name, bot: s.bot, origBot: !!s.origBot, avatar: s.avatar, resigned: !!s.resigned, afk: !!s.afk, left: !!s.left, acc: !!s.account, connected: s.bot || connected.has(i), host: isHost(r, i) })),
@@ -155,7 +159,7 @@ function startGame(r) {
   // Koiran kosto: viime pelin koira jakaa
   const li = r.lastLoser ? r.seats.findIndex(s => s.name === r.lastLoser) : -1;
   r.dealer = li >= 0 ? li : (r.dealer + 1) % r.seats.length;
-  r.game = L(r).newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer });
+  r.game = L(r).newGame(r.seats.map(s => s.name), { sequences: r.sequences, dealer: r.dealer, decks: r.decks || 1 });
   r.scored = false;
   r.reacts = [];
   FX.gameStart(r, li >= 0 ? r.lastLoser : null, r.gameType);
@@ -280,7 +284,7 @@ function handle(body) {
     r.spectators = r.spectators || [];
     if ([...r.seats, ...r.spectators].some(s => s.name.toLowerCase() === name.toLowerCase())) throw new G.GameError('Nimi on jo käytössä tässä huoneessa.');
     // Kesken pelin tai täyteen huoneeseen liittyvä on katsoja ja pääsee seuraavaan peliin
-    if (r.game || r.seats.length >= 6) {
+    if (r.game || r.seats.length >= maxSeats(r)) {
       const tok = token();
       r.spectators.push({ name, token: tok, avatar: body.avatar, account: acc });
       r.chatSeq++;
@@ -336,7 +340,7 @@ function handle(body) {
   switch (op) {
     case 'addBot': {
       needHost(); needLobby();
-      if (r.seats.length >= 6) throw new G.GameError('Huone on täynnä.');
+      if (r.seats.length >= maxSeats(r)) throw new G.GameError('Huone on täynnä.');
       const used = new Set(r.seats.map(s => s.name));
       const base = BOT_NAMES.find(n => !used.has(n + ' 🤖')) || 'Botti' + r.seats.length;
       const name = base + ' 🤖';
@@ -402,10 +406,15 @@ function handle(body) {
       needHost(); needLobby();
       if (!GAMES[body.game]) throw new G.GameError('Tuntematon peli.');
       if (r.gameType !== body.game) {
+        if (body.game === 'maija' && r.seats.length > 6) throw new G.GameError('Mustassa Maijassa voi olla enintään 6 pelaajaa – poista ensin ylimääräiset.');
         r.gameType = body.game; r.game = null; r.lastLoser = null;
         // oletusaikaraja pelin mukaan (ellei vetäjä ole itse valinnut)
         if (!r.turnLimitCustom) r.turnLimit = body.game === 'maija' ? 30 : 15;
       }
+      break;
+    case 'decks':
+      needHost(); needLobby();
+      r.decks = Number(body.n) === 2 ? 2 : 1;
       break;
     case 'sequences':
       needHost(); needLobby();
@@ -549,7 +558,7 @@ const server = http.createServer(async (req, res) => {
         return {
           code: r.code, host: host ? host.name : '', players: r.seats.map(s => ({ name: s.name, bot: !!s.origBot, avatar: s.avatar })),
           state: playing ? 'playing' : (g ? 'over' : 'lobby'), phase: playing ? g.phase : null,
-          game: r.gameType || 'koira', spectators: (r.spectators || []).length, full: r.seats.length >= 6, touched: r.touched,
+          game: r.gameType || 'koira', spectators: (r.spectators || []).length, full: r.seats.length >= maxSeats(r), touched: r.touched,
         };
       }).sort((a, b) => (a.state === 'playing') - (b.state === 'playing') || b.touched - a.touched).slice(0, 30);
       res.setHeader('Cache-Control', 'no-store');

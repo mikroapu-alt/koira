@@ -333,6 +333,40 @@ function p2State(hands, trump) {
   assert.strictEqual(t.turn, 2, 'valtinsaajasta (B) seuraava eli C aloittaa');
 }
 
+// --- kaksi pakkaa ja 12 pelaajaa
+{
+  const C2 = id => ({ id, s: id[0], r: parseInt(id.slice(1), 10) });
+  const t = p2State([['H9', 'D3'], ['C4'], ['C5']], 'S5');
+  t.players[1].hand = [C2('H9b'), C2('H10'), C2('C4')];
+  G.apply(t, 0, { type: 'play', cards: ['H9'] });
+  assert.throws(() => G.apply(t, 1, { type: 'play', cards: ['H9b'] }), /Samaa korttia/);
+  G.apply(t, 1, { type: 'play', cards: ['H10'] });
+  // valtti samaa valttia vastaan
+  const u = p2State([['S7', 'D3'], ['C4'], ['C5']], 'S5');
+  u.players[1].hand = [C2('S7b'), C2('C4')];
+  G.apply(u, 0, { type: 'play', cards: ['S7'] });
+  assert.throws(() => G.apply(u, 1, { type: 'play', cards: ['S7b'] }), /Samaa korttia/);
+  assert.throws(() => G.newGame(Array.from({ length: 13 }, (_, i) => 'P' + i)), /3–12/);
+  let g2 = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const n = 3 + (seed % 10), decks = 1 + (seed % 2);
+    const r = rng(seed * 13 + n);
+    const st = G.newGame(Array.from({ length: n }, (_, i) => 'P' + i), { rnd: r, dealer: seed, decks, sequences: seed % 3 !== 0 });
+    assert.strictEqual(countCards(st), 52 * decks);
+    let steps = 0;
+    while (st.phase !== 'over') {
+      assert.strictEqual(countCards(st), 52 * decks, `kortteja hukassa (n=${n} pakkoja=${decks})`);
+      let a = G.botAction(st, st.turn);
+      if (st.phase === 'p1' && st.deck.length >= 2 && r() < 0.1) a = { type: 'risk' };
+      G.apply(st, st.turn, a);
+      if (++steps > 40000) throw new Error(`jumissa n=${n} pakkoja=${decks}`);
+    }
+    assert.strictEqual(st.placements.length, n);
+    g2++;
+  }
+  console.log(`OK: kaksi pakkaa / 3–12 pelaajaa, ${g2} peliä`);
+}
+
 // --- virheelliset siirrot
 const st = G.newGame(['A', 'B', 'C'], { rnd: rng(3) });
 assert.throws(() => G.apply(st, (st.turn + 1) % 3, { type: 'play', card: 'X1' }), /vuorosi/);

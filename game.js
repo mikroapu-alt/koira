@@ -9,11 +9,13 @@ const HAND_SIZE = 3;
 function cardName(c) { return (RANK_NAME[c.r] || String(c.r)) + SUIT_SYM[c.s]; }
 function cardsName(cs) { return cs.map(cardName).join(' '); }
 
-function makeDeck() {
+// decks = 1 tai 2; toisen pakan korteilla tunnisteen perässä 'b' (esim. H10b)
+function makeDeck(decks = 1) {
   const d = [];
-  for (const s of SUITS) for (let r = 2; r <= 14; r++) d.push({ id: s + r, s, r });
+  for (let k = 0; k < decks; k++) for (const s of SUITS) for (let r = 2; r <= 14; r++) d.push({ id: s + r + (k ? 'b' : ''), s, r });
   return d;
 }
+const MAX_PLAYERS = 12;
 
 function shuffle(a, rnd = Math.random) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -60,13 +62,14 @@ function activeCount(st) { return st.players.filter(p => !p.out).length; }
 // ---------------------------------------------------------------- uusi peli
 function newGame(names, opts = {}) {
   const n = names.length;
-  if (n < 3 || n > 6) fail('Pelaajia pitää olla 3–6.');
+  if (n < 3 || n > MAX_PLAYERS) fail(`Pelaajia pitää olla 3–${MAX_PLAYERS}.`);
   const rnd = opts.rnd || Math.random;
-  const deck = shuffle(makeDeck(), rnd);
+  const decks = opts.decks === 2 ? 2 : 1;
+  const deck = shuffle(makeDeck(decks), rnd);
   const players = names.map(name => ({ name, hand: [], won: [], out: false }));
   const dealer = ((opts.dealer || 0) % n + n) % n;
   const st = {
-    phase: 'p1', n, players, deck,
+    phase: 'p1', n, players, deck, decks,
     trump: null, trumpHolder: null,
     sequences: opts.sequences !== false,
     dealer, turn: null, trick: null, lastTrick: null,
@@ -75,7 +78,7 @@ function newGame(names, opts = {}) {
   for (let k = 0; k < HAND_SIZE; k++) {
     for (let i = 0; i < n; i++) players[(dealer + 1 + i) % n].hand.push(deck.pop());
   }
-  log(st, `Jako: ${players[dealer].name} jakoi. Vaihe 1 alkaa.`);
+  log(st, `Jako: ${players[dealer].name} jakoi${decks === 2 ? ' (kaksi pakkaa)' : ''}. Vaihe 1 alkaa.`);
   startTrickP1(st, (dealer + 1) % n);
   return st;
 }
@@ -325,7 +328,8 @@ function p2Action(st, p, a) {
       if (trumpRun) cont = false;
       else if (!st.sequences || !canContinueRun(cards, ch)) fail(ch ? `Jatka suoraa samasta maasta seuraavasta kortista alkaen (${['', '', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'][ch.r + 1] || '?'}${SUIT_SYM[ch.s]} …).` : 'Usealla kortilla voi lyödä vain kakkosesta alkavaa suoraa jatkamalla (esim. pöydässä 2♥ 3♥ → 4♥ 5♥ 6♥).');
       if (!trumpRun) cont = true;
-    } else if (!beatsCard(cards[0], top, st.trump.s)) fail('Tuo ei lyö pöydän korttia. Lyö isommalla samaa maata tai valtilla – tai nosta.');
+    } else if (cards[0].s === top.s && cards[0].r === top.r) fail('Samaa korttia ei saa lyödä toisen päälle.');
+    else if (!beatsCard(cards[0], top, st.trump.s)) fail('Tuo ei lyö pöydän korttia. Lyö isommalla samaa maata tai valtilla – tai nosta.');
   } else if (cards.length > 1) {
     if (!st.sequences) fail('Suorat eivät ole käytössä – pelaa yksi kortti.');
     if (!isValidRun(cards)) fail('Suoran pitää olla saman maan kortteja kakkosesta alkaen (esim. 2♥ 3♥ 4♥).');
@@ -409,6 +413,7 @@ function view(st, me, opts = {}) {
     me,
     turn: st.turn,
     sequences: st.sequences,
+    decks: st.decks || 1,
     dealer: st.dealer,
     players: st.players.map((p, i) => ({
       name: p.name, hand: p.hand.length, won: p.won.length, out: p.out,
@@ -525,5 +530,5 @@ function autoMove(st, p) {
 module.exports = {
   autoMove, canBeat, autoTake, resign,
   newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, canContinueRun, cardName, GameError,
-  SUIT_SYM, makeDeck,
+  SUIT_SYM, makeDeck, MAX_PLAYERS,
 };

@@ -1,6 +1,6 @@
 # Koira 🐕 – korttipeli selaimessa
 
-Suomalainen Koira-korttipeli verkossa 3–6 pelaajalle. Jokainen pelaa omalta laitteeltaan (kone tai puhelin) ja näkee vain omat korttinsa. Puuttuvat pelaajat voi korvata boteilla.
+Suomalainen Koira-korttipeli verkossa 3–12 pelaajalle (Musta Maija 3–6). Koirassa voi valita yhden tai kaksi pakkaa; kahdella pakalla samaa korttia ei saa lyödä toisen päälle, suoraa jatketaan normaalisti. Jokainen pelaa omalta laitteeltaan (kone tai puhelin) ja näkee vain omat korttinsa. Puuttuvat pelaajat voi korvata boteilla.
 
 Ulkoisia riippuvuuksia ei ole: tarvitaan vain Node.js 18 tai uudempi.
 
