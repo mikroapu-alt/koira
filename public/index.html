@@ -670,7 +670,6 @@
 <div class="wrap" id="app"></div>
 <div id="toast" class="toast hidden"></div>
 <div id="controls">
-  <button id="musicBtn" title="Musiikki päävalikossa">🎵</button>
   <button id="sfxBtn" title="Ääniefektit">🔊</button>
 </div>
 <div id="chatToasts"></div>
@@ -1100,7 +1099,6 @@ function showLobbySettings() {
     <label class="row setline"><span>Vuoron aikaraja</span><select id="turnLimit" ${dis}>${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}" ${R.turnLimit === v ? 'selected' : ''}>${v ? v + ' s' : 'ei rajaa'}</option>`).join('')}</select></label>
     <label class="row setline"><span>Herjat</span><select id="taunts" ${dis}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <h3 class="sh">Äänet</h3>
-    <label class="row setline"><input type="checkbox" id="setMusic" style="width:22px;height:22px" ${settings.music ? 'checked' : ''}><span>🎵 Musiikki valikoissa</span></label>
     <label class="row setline"><input type="checkbox" id="setSfx" style="width:22px;height:22px" ${settings.sfx ? 'checked' : ''}><span>🔊 Ääniefektit</span></label>
     <div class="row" style="margin-top:14px"><button class="ghost small" id="setRules">📖 Säännöt</button><button class="ghost small" id="setStats">📊 Tilastot</button><span class="grow"></span><button data-close>Valmis</button></div>`, 'loginpanel setmodal');
   const q = id => o.querySelector('#' + id);
@@ -1110,7 +1108,6 @@ function showLobbySettings() {
     q('turnLimit').onchange = () => api('turnLimit', { sec: Number(q('turnLimit').value) });
     q('taunts').onchange = () => api('taunts', { mode: q('taunts').value });
   }
-  q('setMusic').onchange = () => { if (q('setMusic').checked !== settings.music) document.getElementById('musicBtn').click(); };
   q('setSfx').onchange = () => { if (q('setSfx').checked !== settings.sfx) document.getElementById('sfxBtn').click(); };
   q('setRules').onclick = () => { o.remove(); showRules(); };
   q('setStats').onclick = () => { o.remove(); showStats(); };
@@ -2194,55 +2191,20 @@ async function move(m) {
   if (r) selected = [];
 }
 
-// ---------------------------------------------------------------- musiikki
-const settings = {
-  music: localStorage.getItem('koira:music') !== '0',
-  sfx: localStorage.getItem('koira:sfx') !== '0',
-};
-const MUSIC_VOL = 0.45;
-const music = new Audio('/koira.mp3');
-music.loop = true; music.preload = 'auto'; music.volume = 0;
-let musicWanted = false, fadeTimer = null, audioUnlocked = false;
-
-function fadeMusic(target, ms, then) {
-  clearInterval(fadeTimer);
-  const start = music.volume, t0 = performance.now();
-  fadeTimer = setInterval(() => {
-    const k = Math.min(1, (performance.now() - t0) / ms);
-    music.volume = Math.max(0, Math.min(1, start + (target - start) * k));
-    if (k >= 1) { clearInterval(fadeTimer); if (then) then(); }
-  }, 40);
-}
-function inMenu() { return !data || !data.game; }
-function updateMusic() {
-  const want = settings.music && inMenu();
-  if (want === musicWanted && (!want || !music.paused)) return;
-  musicWanted = want;
-  if (want) {
-    music.play().then(() => fadeMusic(MUSIC_VOL, 1500)).catch(() => { musicWanted = false; /* odottaa klikkausta */ });
-  } else if (!music.paused) {
-    fadeMusic(0, 2500, () => { if (!musicWanted) music.pause(); });
-  }
-}
+// ---------------------------------------------------------------- äänet (taustamusiikki poistettu)
+const settings = { sfx: localStorage.getItem('koira:sfx') !== '0' };
+let audioUnlocked = false;
+function updateMusic() {}
 // Selaimet sallivat äänen vasta käyttäjän klikattua
-function unlockAudio() {
-  if (!audioUnlocked) { audioUnlocked = true; getCtx(); }
-  updateMusic();
-}
+function unlockAudio() { if (!audioUnlocked) { audioUnlocked = true; getCtx(); } }
 document.addEventListener('pointerdown', unlockAudio);
 document.addEventListener('keydown', unlockAudio);
 
 function paintControls() {
-  const mb = document.getElementById('musicBtn'), sb = document.getElementById('sfxBtn');
-  mb.classList.toggle('off', !settings.music); mb.textContent = settings.music ? '🎵' : '🎵';
+  const sb = document.getElementById('sfxBtn');
   sb.classList.toggle('off', !settings.sfx); sb.textContent = settings.sfx ? '🔊' : '🔇';
-  mb.title = settings.music ? 'Musiikki päällä (päävalikossa)' : 'Musiikki pois';
   sb.title = settings.sfx ? 'Ääniefektit päällä' : 'Ääniefektit pois';
 }
-document.getElementById('musicBtn').onclick = () => {
-  settings.music = !settings.music; localStorage.setItem('koira:music', settings.music ? '1' : '0');
-  paintControls(); musicWanted = !settings.music; updateMusic();
-};
 document.getElementById('sfxBtn').onclick = () => {
   settings.sfx = !settings.sfx; localStorage.setItem('koira:sfx', settings.sfx ? '1' : '0');
   paintControls(); if (settings.sfx) sfx.pop();
