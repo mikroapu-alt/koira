@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
+const zlib = require('zlib');
 const G = require('./game');
 const FX = require('./fx');
 const MJ = require('./maija');
@@ -19,7 +20,7 @@ const PUBLIC = path.join(__dirname, 'public');
 const INDEX = path.join(PUBLIC, 'index.html');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
-  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon', '.css': 'text/css', '.js': 'text/javascript',
+  '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.ico': 'image/x-icon', '.css': 'text/css', '.js': 'text/javascript',
 };
 const BOT_DELAY = Number(process.env.BOT_DELAY) || 900;
 const ROOM_TTL = 12 * 3600 * 1000;
@@ -513,14 +514,30 @@ function readBody(req) {
   });
 }
 
-// Tiedosto Range-tuella (äänitiedostot toimivat kaikissa selaimissa)
-function serveFile(req, res, file, type) {
+// Tekstitiedostot pakataan gzipillä kerran ja pidetään muistissa (säästää tiedonsiirtoa)
+const gzCache = new Map(); // tiedosto -> { mtimeMs, buf }
+function gzipped(file, stat) {
+  const c = gzCache.get(file);
+  if (c && c.mtimeMs === stat.mtimeMs) return c.buf;
+  const buf = zlib.gzipSync(fs.readFileSync(file), { level: 9 });
+  gzCache.set(file, { mtimeMs: stat.mtimeMs, buf });
+  return buf;
+}
+const acceptsGzip = req => /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+
+// Tiedosto Range-tuella. Kuvat ja skriptit saavat olla selaimen välimuistissa vuorokauden,
+// index.html tarkistetaan aina (no-cache), jotta päivitykset näkyvät heti.
+function serveFile(req, res, file, type, cache = 'public, max-age=86400') {
   const stat = fs.statSync(file), size = stat.size;
   const mtime = new Date(Math.floor(stat.mtimeMs / 1000) * 1000);
-  // no-cache = selain tarkistaa aina, onko tiedosto muuttunut (esim. vaihdettu logo)
-  const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'Last-Modified': mtime.toUTCString() };
+  const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': cache, 'Last-Modified': mtime.toUTCString(), Vary: 'Accept-Encoding' };
   const ims = Date.parse(req.headers['if-modified-since'] || '');
   if (!req.headers.range && !isNaN(ims) && mtime.getTime() <= ims) { res.writeHead(304, headers); return res.end(); }
+  if (!req.headers.range && /^text\/|javascript|svg/.test(type) && acceptsGzip(req)) {
+    const buf = gzipped(file, stat);
+    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': buf.length });
+    return res.end(req.method === 'HEAD' ? undefined : buf);
+  }
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (m) {
     let start = m[1] === '' ? size - Number(m[2]) : Number(m[1]);
@@ -545,8 +562,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return fs.createReadStream(INDEX).pipe(res);
+      return serveFile(req, res, INDEX, 'text/html; charset=utf-8', 'no-cache');
     }
     if (req.method === 'GET' && !url.pathname.startsWith('/api')) {
       const file = path.normalize(path.join(PUBLIC, decodeURIComponent(url.pathname)));
@@ -579,17 +595,28 @@ const server = http.createServer(async (req, res) => {
       const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
       const seat = r ? seatOf(r, url.searchParams.get('token')) : -1;
       if (!r || (seat < 0 && !specOf(r, url.searchParams.get('token')))) return json(res, 404, { error: 'Huonetta tai paikkaa ei löytynyt.' });
+      const sseGz = process.env.SSE_GZIP !== '0' && acceptsGzip(req);
       res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache',
+        'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+        ...(sseGz ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}),
       });
-      res.write('retry: 2000\n\n');
-      const client = { res, token: url.searchParams.get('token') };
+      // Tilapäivitykset pakataan gzip-virtana (sama sanakirja koko yhteyden ajan -> n. 20–50x pienempi)
+      let out = res;
+      if (sseGz) {
+        const gz = zlib.createGzip({ level: 6 });
+        gz.pipe(res);
+        gz.on('error', () => {});
+        out = { write: d => { gz.write(d); gz.flush(zlib.constants.Z_SYNC_FLUSH); return true; }, end: () => gz.end() };
+        req.on('close', () => gz.end());
+      }
+      out.write('retry: 2000\n\n');
+      const client = { res: out, token: url.searchParams.get('token') };
       r.clients.add(client);
       const mySeat = r.seats.find(s => s.token === client.token);
       if (mySeat) delete mySeat.goneAt;
       broadcast(r); // kaikki näkevät, että pelaaja on paikalla
-      const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+      const ping = setInterval(() => out.write(': ping\n\n'), 20000);
       req.on('close', () => {
         clearInterval(ping); r.clients.delete(client);
         const s = r.seats.find(x => x.token === client.token);
