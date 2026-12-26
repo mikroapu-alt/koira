@@ -465,8 +465,25 @@ function apply(st, p, a) {
   return p2Action(st, p, a);
 }
 
+// Käden järjestys: mustat ja punaiset maat vuorotellen (ei kahta samanväristä vierekkäin, jos mahdollista),
+// valtit aina viimeisenä oikealla.
+const RED = s => s === 'H' || s === 'D';
+function suitOrder(hand, trumpSuit) {
+  const present = SUITS.filter(s => s !== trumpSuit && hand.some(c => c.s === s));
+  const hasT = trumpSuit && hand.some(c => c.s === trumpSuit);
+  const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms(a.filter((_, j) => j !== i)).map(p => [x, ...p]));
+  let best = null, bestScore = Infinity;
+  for (const p of perms(present)) {
+    const seq = hasT ? [...p, trumpSuit] : p;
+    let score = 0;
+    for (let i = 1; i < seq.length; i++) if (RED(seq[i]) === RED(seq[i - 1])) score++;
+    if (score < bestScore) { bestScore = score; best = seq; }
+  }
+  return best || [];
+}
 function sortHand(hand, trumpSuit) {
-  const order = s => (s === trumpSuit ? 10 : SUITS.indexOf(s));
+  const ord = suitOrder(hand, trumpSuit);
+  const order = s => ord.indexOf(s);
   return hand.slice().sort((a, b) => order(a.s) - order(b.s) || a.r - b.r);
 }
 
@@ -553,15 +570,10 @@ function botAction(st, p) {
   }
   const top = topCard(st);
   const ch = st.sequences ? chainTop(st.trick) : null;
-  if (ch) {
+  if (ch && ch.s !== T) { // botit eivät pelaa valttisuoria
     const run = [];
     for (let r = ch.r + 1; ; r++) { const c = hand.find(x => x.s === ch.s && x.r === r); if (!c) break; run.push(c); }
     if (run.length >= 2) return { type: 'play', cards: run.map(c => c.id) };
-  }
-  if (st.sequences && top.s !== T) {
-    const tr = runFromTwo(hand, T);
-    const nonTrumpBeat = hand.some(c => c.s !== T && beatsCard(c, top, T));
-    if (tr && !nonTrumpBeat) return { type: 'play', cards: tr.map(c => c.id) };
   }
   const cands = hand.filter(c => beatsCard(c, top, T));
   if (!cands.length) return { type: 'take' };
@@ -596,5 +608,5 @@ function autoMove(st, p) {
 module.exports = {
   autoMove, canBeat, autoTake, resign, removePlayer,
   newGame, apply, view, botAction, beatsCard, isValidRun, isValidSet, canContinueRun, cardName, GameError,
-  SUIT_SYM, makeDeck, MAX_PLAYERS,
+  SUIT_SYM, makeDeck, MAX_PLAYERS, sortHand,
 };

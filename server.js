@@ -207,7 +207,27 @@ function scheduleTurnTimer(r) {
   // Kaadon jälkeen kortit näkyvät pöydällä 3 s – annetaan se aika lisäksi
   const extra = g.phase === 'p2' && g.trick && g.trick.actions === 0 && g.lastTrick && g.lastTrick.kind === 'discard' ? 3000 : 0;
   const ms = r.turnLimit * 1000 + Math.max(extra, (r.holdUntil || 0) - Date.now());
-  r.deadline = Date.now() + ms;
+  r.deadline = Date.now() + ms; r.typingExtra = 0;
+  armTurnTimeout(r, key, t, ms);
+}
+
+// Pelaaja kirjoittaa chattiin omalla vuorollaan: vuoroaikaa jatketaan (enintään 45 s lisää vuorossa)
+const TYPING_GRACE = 10000, TYPING_MAX = 45000;
+function extendForTyping(r, seat) {
+  const g = r.game;
+  if (!g || g.phase === 'over' || g.turn !== seat || !r.turnKey || !r.deadline) return false;
+  const want = Date.now() + TYPING_GRACE;
+  if (want <= r.deadline) return false;
+  const add = Math.min(want - r.deadline, TYPING_MAX - (r.typingExtra || 0));
+  if (add < 500) return false;
+  r.typingExtra = (r.typingExtra || 0) + add;
+  r.deadline += add;
+  clearTimeout(r.turnTimer);
+  armTurnTimeout(r, r.turnKey, seat, r.deadline - Date.now());
+  return true;
+}
+
+function armTurnTimeout(r, key, t, ms) {
   r.turnTimer = setTimeout(() => {
     r.turnTimer = null;
     if (r.turnKey !== key || !r.game || r.game.phase === 'over' || r.game.turn !== t) return;
@@ -399,6 +419,11 @@ function handle(body) {
       if (!['off', 'normal', 'rough'].includes(body.mode)) throw new G.GameError('Virheellinen valinta.');
       r.taunts = body.mode;
       break;
+    case 'typing': {
+      if (me < 0) return { ok: true };
+      if (extendForTyping(r, me)) broadcast(r);
+      return { ok: true };
+    }
     case 'react': {
       const e = String(body.e || '');
       if (!REACTIONS.includes(e)) throw new G.GameError('Tuntematon reaktio.');
