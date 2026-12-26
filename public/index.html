@@ -230,6 +230,7 @@
   .game-mode .actions button { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 8px; padding-right: 8px; }
   .game-mode .actions .slot-hidden { visibility: hidden; pointer-events: none; }
   .game-mode .actions #take { justify-self: end; }
+  .game-mode .actions.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .game-mode .actions button.cont { background: linear-gradient(#5fd38a, #2fa860); color: #06301a; }
   .game-mode .actions button.cont:not(.slot-hidden) { animation: contpulse 1.6s ease-in-out infinite; }
   @keyframes contpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(95,211,138,.0); } 50% { box-shadow: 0 0 0 6px rgba(95,211,138,.45); } }
@@ -1224,7 +1225,7 @@ function renderGame(conn) {
       : `<div class="stats">🂠 ${p.hand} kädessä${g.phase === 'p1' ? ` · ${p.won} kerätty` : ''}</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
       ${canTake ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 Pelaa tällä paikalla</button></div>` : ''}`}
-      ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div>
+      ${g.hands && g.hands[i] && i !== me ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div>
       ${g.phase === 'p1' && !compact ? pileHTML(p.won) : ''}</div>`;
   }).join('');
 
@@ -1291,7 +1292,7 @@ function renderGame(conn) {
   // Toiminnot
   // Napit kiinteillä paikoilla: [Pelaa] [Riskeeraa / Jatka suoraa] [Nosta] – piilotettu nappi pitää paikkansa
   // Suoraehdotus: aina kun suoran voi pelata, nappi ehdottaa sitä (valttisuoraa ei koskaan ehdoteta)
-  let contRun = null, contLabel = 'Suora';
+  let contRun = null, contLabel = 'Suora', contRuns = [];
   const runFrom = (suit, from) => { const run = []; for (let r = from; ; r++) { const c = g.hand.find(x => x.s === suit && x.r === r); if (!c) break; run.push(c); } return run; };
   if (myTurn && g.phase === 'p2' && g.sequences && !g.mustTake) {
     const T = g.trump.s;
@@ -1300,11 +1301,14 @@ function renderGame(conn) {
       if (chain && chain.s !== T) { const run = runFrom(chain.s, chain.r + 1); if (run.length >= 2) contRun = run; }
     } else {
       // tikin aloitus: pisin kakkosesta alkava suora
+      // tikin aloitus: kaikki kakkosesta alkavat suorat (ei valttia) – pelaaja valitsee, minkä lyö
       for (const su of ['S', 'H', 'D', 'C']) {
         if (su === T) continue;
         const run = runFrom(su, 2);
-        if (run.length >= 2 && (!contRun || run.length > contRun.length)) contRun = run;
+        if (run.length >= 2) contRuns.push(run);
       }
+      contRuns.sort((a, b) => b.length - a.length);
+      contRun = contRuns[0] || null;
     }
   }
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
@@ -1312,9 +1316,12 @@ function renderGame(conn) {
   if (g.phase !== 'over' && !spect) {
     actions += `<button id="play" ${myTurn && selected.length && !g.mustTake ? '' : 'disabled'}>Pelaa${selected.length > 1 ? ` (${selected.length})` : ''}</button>`;
     if (g.phase === 'p1') actions += slot(myTurn && g.canRisk, `<button id="risk" class="ghost">🎲 Riskeeraa</button>`);
-    else actions += slot(!!contRun, `<button id="cont" class="cont">${contLabel}${contRun ? ` <small>${cname(contRun[0])}–${cname(contRun[contRun.length - 1])}</small>` : ''}</button>`);
+    else if (contRuns.length >= 2) {
+      // useita suoria: oma nappi jokaiselle maalle (Nosta-nappia ei tarvita tikin alussa)
+      actions += contRuns.map((run, k) => `<button class="cont" data-run="${k}" title="${run.map(cname).join(' ')}">Suora ${SUIT[run[0].s]} <small>2–${RANK[run[run.length - 1].r] || run[run.length - 1].r}</small></button>`).join('');
+    } else actions += slot(!!contRun, `<button id="cont" class="cont">${contLabel}${contRun ? ` <small>${cname(contRun[0])}–${cname(contRun[contRun.length - 1])}</small>` : ''}</button>`);
     const takeN = t && t.plays.length ? (t.take || t.plays[0].cards).length : 0;
-    actions += g.phase === 'p2' ? slot(myTurn && takeN > 0, `<button id="take" class="danger">Nosta ${takeN > 1 ? 'suora' : 'kortti'}</button>`) : '<span></span>';
+    if (contRuns.length < 2) actions += g.phase === 'p2' ? slot(myTurn && takeN > 0, `<button id="take" class="danger">Nosta ${takeN > 1 ? 'suora' : 'kortti'}</button>`) : '<span></span>';
   }
 
   // Loppunäkymä
@@ -1342,7 +1349,7 @@ function renderGame(conn) {
       ${spect ? `<span class="badge gold">${phone ? '👀' : '👀 katsoja'}</span><button class="ghost small rulesbtn" id="specLeave" title="Poistu">${phone ? '←' : '← Poistu'}</button>` : phone ? '' : `<button class="ghost small rulesbtn" id="reactBtn" title="Reaktio">😀</button><button class="ghost small rulesbtn" id="gameLeave" title="Poistu pelistä">🚪 Poistu</button>`}<span class="grow"></span></div>
     <div class="opps">${oppHTML}</div>
     <div class="table"><div class="sides">${side}</div><div class="trick">${trick}</div>${g.phase !== 'p1' ? discardHTML(g) : ''}</div>
-    <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions">${actions}</div></div>
+    <div class="statusrow"><div class="statusline"><div class="status ${myTurn ? 'me' : ''}">${status}</div><span id="turnTimer" class="timer hidden"></span></div><div class="actions${contRuns.length >= 3 ? ' four' : ''}">${actions}</div></div>
     <div class="hand ${myTurn ? '' : 'disabled'}" id="hand"></div>
     ${spect ? `<div class="mebar muted">👀 Katsot peliä ja näet kaikkien kortit. Voit ottaa botin tai luovuttaneen paikan (🙋) tai tulla mukaan seuraavaan peliin.</div>` : `<div class="mebar" data-p="${me}">${avatarHTML(me, 'me', myTurn)}${g.phase === 'p1' ? pileHTML(myP.won, true) : ''}<b class="${mySeat.resigned ? 'resigned' : ''}">${mySeat.resigned ? '<span class="rx">✕</span>' : ''}${esc(myP.name)}${R.lastLoser === myP.name ? ' 🐕' : ''}</b> <span class="muted">· ${g.hand.length} korttia${g.phase === 'p1' ? ` · ${myP.won} kerätty` : ''}</span>
       ${g.trumpHolder === me && g.phase === 'p1' ? '<span class="badge">valttikortti sinulla</span>' : ''}</div>`}
@@ -1369,6 +1376,7 @@ function renderGame(conn) {
   on('risk', () => move({ type: 'risk' }));
   on('take', () => move({ type: 'take' }));
   on('cont', () => { if (contRun) move({ type: 'play', cards: contRun.map(c => c.id) }); });
+  $app.querySelectorAll('[data-run]').forEach(b => b.onclick = () => { const run = contRuns[Number(b.dataset.run)]; if (run) move({ type: 'play', cards: run.map(c => c.id) }); });
   on('again', () => api('start'));
   on('lobby', () => api('toLobby'));
   on('sumLeave', () => leaveRoom('Poistutaanko huoneesta?'));
@@ -1574,7 +1582,7 @@ function renderMaija(conn) {
       : `<div class="stats">🂠 ${p.hand} kädessä</div>
       <div class="row" style="gap:4px;margin-top:4px">${badges.join('')}</div>${hostBtn}
       ${canTake ? `<div style="margin-top:5px"><button class="small takebtn" data-takeseat="${i}">🙋 Pelaa tällä paikalla</button></div>` : ''}`}
-      ${spect && g.hands && g.hands[i] ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div></div>`;
+      ${g.hands && g.hands[i] && i !== me ? `<div class="minis">${g.hands[i].map(miniCard).join('')}</div>` : ''}</div></div>`;
   }).join('');
 
   // pakka ja valtti
@@ -2331,6 +2339,15 @@ function markChatSeen() {
 document.getElementById('chatBtn').onclick = () => setChatOpen(!chatOpen);
 document.getElementById('chatClose').onclick = () => setChatOpen(false);
 document.getElementById('chatForm').onsubmit = e => { e.preventDefault(); sendChat(chatInput.value); };
+// Kirjoittaminen omalla vuorolla pidentää vuoroaikaa (palvelin rajoittaa lisäajan)
+let lastTypingPing = 0;
+chatInput.addEventListener('input', () => {
+  const g = data && data.game, R = data && data.room;
+  if (!g || !R || R.spectator || g.phase === 'over' || g.turn !== R.you || !chatInput.value.trim()) return;
+  if (Date.now() - lastTypingPing < 3000) return;
+  lastTypingPing = Date.now();
+  api('typing').catch(() => {});
+});
 async function sendChat(text) {
   text = String(text).trim(); if (!text) return;
   const r = await api('chat', { text });
