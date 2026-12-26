@@ -118,7 +118,8 @@ function roomView(r, me, spec) {
       lastLoser: r.lastLoser || null,
       fx: { taunt: r.taunt || null, bubble: r.bubble || null, reacts: (r.reacts || []).slice(-6), now: Date.now() },
     },
-    game: r.game ? L(r).view(r.game, me >= 0 ? me : null, { reveal: me < 0 && !!spec }) : null,
+    // Katsojat ja pelistä jo päässeet näkevät kaikkien kortit (odottelu ei ole niin tylsää)
+    game: r.game ? L(r).view(r.game, me >= 0 ? me : null, { reveal: (me < 0 && !!spec) || (me >= 0 && !!r.game.players[me] && r.game.players[me].out && !r.game.players[me].left && r.game.phase !== 'over') }) : null,
   };
 }
 
