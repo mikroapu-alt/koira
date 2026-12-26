@@ -243,6 +243,15 @@
   .handrow + .handrow { margin-top: calc(var(--cw) * -0.7); }
   .handrow .card + .card { margin-left: var(--step, 8px); }
   .hand .card.sel { position: relative; z-index: 5; }
+  /* 3D-käsi (testi) */
+  .hand.fan3d { perspective: 900px; perspective-origin: 50% 0%; padding-top: 4px !important; }
+  .hand.fan3d .fanrow { position: relative; transform: rotateX(18deg); transform-origin: 50% 100%; transform-style: preserve-3d; }
+  .hand.fan3d .fanrow + .fanrow { margin-top: calc(var(--cw) * -0.95); }
+  .hand.fan3d .card { position: absolute; left: calc(50% - var(--cw) / 2); margin: 0 !important; transform: rotate(var(--a, 0deg)) translateY(var(--lift, 0px)); transition: transform .14s; box-shadow: -2px 3px 8px rgba(0,0,0,.35); }
+  .hand.fan3d .card.sel { position: absolute; --lift: calc(var(--cw) * -0.38); box-shadow: 0 0 0 3px var(--gold), 0 8px 14px rgba(0,0,0,.45); }
+  .hand.fan3d .thumb { position: absolute; bottom: calc(var(--cw) * 0.02); width: calc(var(--cw) * 0.5); height: calc(var(--cw) * 0.9); pointer-events: none; z-index: 30; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+  .hand.fan3d .thumb svg { width: 100%; height: 100%; display: block; }
+  .hand.fan3d .thumb.l { transform: rotate(28deg); } .hand.fan3d .thumb.r { transform: rotate(-28deg); }
   .mebar { flex: none; text-align: center; font-size: clamp(17px, 2.3vh, 23px); margin-top: 2px; }
   .mebar .muted { font-size: inherit; }
 
@@ -1101,6 +1110,7 @@ function showLobbySettings() {
     <label class="row setline"><span>Herjat</span><select id="taunts" ${dis}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <h3 class="sh">Äänet</h3>
     <label class="row setline"><input type="checkbox" id="setSfx" style="width:22px;height:22px" ${settings.sfx ? 'checked' : ''}><span>🔊 Ääniefektit</span></label>
+    <label class="row setline"><span>🃏 Omat kortit (Koira)</span><select id="setHand"><option value="2d" ${settings.hand3d ? '' : 'selected'}>2D (tasainen rivi)</option><option value="3d" ${settings.hand3d ? 'selected' : ''}>3D-käsi (testi)</option></select></label>
     <div class="row" style="margin-top:14px"><button class="ghost small" id="setRules">📖 Säännöt</button><button class="ghost small" id="setStats">📊 Tilastot</button><span class="grow"></span><button data-close>Valmis</button></div>`, 'loginpanel setmodal');
   const q = id => o.querySelector('#' + id);
   if (R.host) {
@@ -1110,6 +1120,7 @@ function showLobbySettings() {
     q('taunts').onchange = () => api('taunts', { mode: q('taunts').value });
   }
   q('setSfx').onchange = () => { if (q('setSfx').checked !== settings.sfx) document.getElementById('sfxBtn').click(); };
+  q('setHand').onchange = () => setHand3d(q('setHand').value === '3d');
   q('setRules').onclick = () => { o.remove(); showRules(); };
   q('setStats').onclick = () => { o.remove(); showStats(); };
 }
@@ -1394,10 +1405,10 @@ function renderGame(conn) {
     const r = e.currentTarget.getBoundingClientRect();
     m = document.createElement('div');
     m.id = 'gameMenu'; m.className = 'gamemenu';
-    m.innerHTML = `<button data-m="rules">📖 Säännöt</button><button data-m="stats">📊 Tilastot</button><button data-m="leave">🚪 Poistu pelistä</button>`;
+    m.innerHTML = `<button data-m="rules">📖 Säännöt</button><button data-m="stats">📊 Tilastot</button><button data-m="hand">🃏 ${settings.hand3d ? '2D-kortit' : '3D-käsi (testi)'}</button><button data-m="leave">🚪 Poistu pelistä</button>`;
     m.style.left = r.left + 'px'; m.style.top = (r.bottom + 6) + 'px';
     m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; m.remove();
-      if (b.dataset.m === 'rules') showRules(); else if (b.dataset.m === 'stats') showStats(); else leaveRoom(leaveQ); };
+      if (b.dataset.m === 'rules') showRules(); else if (b.dataset.m === 'stats') showStats(); else if (b.dataset.m === 'hand') setHand3d(!settings.hand3d); else leaveRoom(leaveQ); };
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) m.remove(); document.removeEventListener('click', off); }), 0);
   });
@@ -2170,7 +2181,9 @@ function fitGame(hand) {
 // Käsi riveihin: kortit limittyvät, jotta kaikki mahtuvat näkyviin
 function layoutHand(cards) {
   const el = document.getElementById('hand'); if (!el) return;
+  el.classList.toggle('fan3d', !!settings.hand3d && cards.length > 0);
   if (!cards.length) { el.innerHTML = ''; return; }
+  if (settings.hand3d) return layoutFan(el, cards);
   const html = c => cardHTML(c, selected.includes(c.id) ? 'sel' : '');
   el.innerHTML = `<div class="handrow">${html(cards[0])}</div>`;
   const cw = el.querySelector('.card').offsetWidth, W = el.clientWidth - 4;
@@ -2187,6 +2200,31 @@ function layoutHand(cards) {
   for (let i = 0; i < n; i += perRow) out += `<div class="handrow">${cards.slice(i, i + perRow).map(html).join('')}</div>`;
   el.innerHTML = out;
 }
+// 3D-käsi (testi): kortit viuhkana kaarella, kallistettuna taaksepäin, peukalot pitelemässä
+const THUMB_SVG = `<svg viewBox="0 0 60 110" aria-hidden="true"><path d="M17 110 C9 78 7 44 13 24 C18 6 43 5 47 23 C52 44 51 78 44 110 Z" fill="#f0c49a" stroke="#a8714a" stroke-width="2.5"/><path d="M19 30 C21 15 39 15 41 30 C39 39 21 39 19 30 Z" fill="#fbe5d3" stroke="#cf9a75" stroke-width="1.6"/><path d="M18 62 C26 66 36 66 43 62" fill="none" stroke="#c88d66" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+function layoutFan(el, cards) {
+  el.innerHTML = `<div class="fanrow">${cardHTML(cards[0])}</div>`;
+  const cw = el.querySelector('.card').offsetWidth, ch = cw * 1.45, W = el.clientWidth - 6, n = cards.length;
+  const R = cw * 3.6, minStep = cw * 0.34, maxStep = cw * 0.6;
+  const maxPer = Math.max(2, Math.floor((W - cw * 1.9) / minStep) + 1);
+  const rows = Math.ceil(n / maxPer), perRow = Math.ceil(n / rows);
+  let out = '';
+  for (let k = 0; k < rows; k++) {
+    const part = cards.slice(k * perRow, (k + 1) * perRow), m = part.length;
+    const step = m > 1 ? Math.max(minStep, Math.min(maxStep, (W - cw * 1.9) / (m - 1))) : 0;
+    const th = step / R, half = (m - 1) / 2 * th;
+    const drop = R * (1 - Math.cos(half)) + Math.sin(half) * cw * 0.5;
+    const h = Math.round(ch + drop + ch * 0.12);
+    const cardsHtml = part.map((c, i) => {
+      const a = (i - (m - 1) / 2) * th * 180 / Math.PI;
+      return cardHTML(c, selected.includes(c.id) ? 'sel' : '').replace('<div class="card', `<div style="--a:${a.toFixed(2)}deg;transform-origin:50% ${Math.round(ch + R)}px;top:${Math.round(ch * 0.12)}px" class="card`);
+    }).join('');
+    const last = k === rows - 1;
+    const tx = Math.min(W / 2 - cw * 0.3, Math.max(cw * 0.55, Math.sin(half) * R * 0.45));
+    out += `<div class="fanrow" style="height:${h}px">${cardsHtml}${last ? `<i class="thumb l" style="left:calc(50% - ${Math.round(tx + cw * 0.55)}px)">${THUMB_SVG}</i><i class="thumb r" style="left:calc(50% + ${Math.round(tx)}px)">${THUMB_SVG}</i>` : ''}</div>`;
+  }
+  el.innerHTML = out;
+}
 let resizeT = null;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (data) render(); }, 120); });
 
@@ -2200,7 +2238,8 @@ async function move(m) {
 }
 
 // ---------------------------------------------------------------- äänet (taustamusiikki poistettu)
-const settings = { sfx: localStorage.getItem('koira:sfx') !== '0' };
+const settings = { sfx: localStorage.getItem('koira:sfx') !== '0', hand3d: localStorage.getItem('koira:hand3d') === '1' };
+function setHand3d(v) { settings.hand3d = !!v; localStorage.setItem('koira:hand3d', v ? '1' : '0'); if (data) render(); }
 let audioUnlocked = false;
 function updateMusic() {}
 // Selaimet sallivat äänen vasta käyttäjän klikattua
