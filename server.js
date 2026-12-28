@@ -13,13 +13,13 @@ const MJ = require('./maija');
 const GAMES = { koira: G, maija: MJ };
 const L = r => GAMES[r.gameType] || G;
 const Stats = require('./stats');
-const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩'];
+const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩', '🤮'];
 // Erikoisemotet pöytään: vain näillä tunnuksilla (kirjautuneena)
 const VIP_ACCOUNTS = ['toveri'];
 const THROWS = ['poop', 'cake', 'rose', 'heart']; // pelaajalta toiselle (kaikille)
 const TABLE_EMOTES = ['poop', 'bomb', 'fireworks', 'rain', 'dograce', 'crown'];
 // Pelaajien itse lähettämät herjat (pikavalikko). Botit eivät käytä näitä.
-const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!'];
+const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!', 'Paska peli!'];
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
