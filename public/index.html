@@ -455,6 +455,9 @@
   .gamepick button:disabled:not(.on) { opacity: .5; }
   .gamepick .gp-ico { font-size: 30px; line-height: 1.1; }
   .gamepick b { font-size: 18px; }
+  .playedcount { text-align: center; font-size: 16px; margin: 10px 0 2px; color: var(--ink); }
+  .playedcount b { color: var(--gold2); font-size: 1.15em; }
+  .playedcount .muted { font-size: 14px; }
   .gamepick small { font-size: 13px; color: var(--muted); font-weight: 500; }
   .deckpick { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
   .deckpick > span { color: var(--muted); font-weight: 700; font-size: 15px; }
@@ -971,6 +974,7 @@ function renderHome() {
       <div class="row" style="flex-wrap:nowrap"><input type="text" id="code" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:6px;text-align:center">
         <button id="join" class="ghost">Liity</button></div>
       <div id="roomList" class="roomlist" hidden></div>
+      <div id="playedCount" class="playedcount" hidden></div>
       <div class="row" style="justify-content:center"><button id="rulesBtn" class="ghost small">📖 Säännöt</button><button id="statsBtn" class="ghost small">📊 Tilastot</button></div>
     </div></div>`;
   const getName = () => {
@@ -1021,6 +1025,12 @@ async function loadRooms() {
   if (!document.body.contains(el)) return;
   roomsTimer = setTimeout(loadRooms, 5000);
   if (!j) return;
+  const pc = document.getElementById('playedCount');
+  if (pc && j.played) {
+    const k = j.played.koira || 0, m = j.played.maija || 0, fmt = n => n.toLocaleString('fi-FI');
+    pc.hidden = false;
+    pc.innerHTML = `🎮 Pelattu jo <b>${fmt(k + m)}</b> peliä <span class="muted">· 🐕 Koira ${fmt(k)} · 🖤 Musta Maija ${fmt(m)}</span>`;
+  }
   const list = j.rooms.filter(r => r.code !== roomCode);
   el.hidden = !list.length;
   if (!list.length) { el.innerHTML = ''; return; }
@@ -1030,7 +1040,7 @@ async function loadRooms() {
     const faces = r.players.map(p => `<span class="rl-face" title="${esc(p.name)}${p.bot ? ' 🤖' : ''}">${typeof faceSVG === 'function' ? faceSVG(p.avatar, 'neutral') : ''}</span>`).join('');
     return `<div class="rl-item">
       <div class="rl-info"><div class="rl-top">👑 <b>${esc(r.host)}</b> <span class="rl-code">${esc(r.code)}</span> <span class="rl-game">${r.game === 'maija' ? '🖤 Musta Maija' : '🐕 Koira'}</span></div>
-        <div class="rl-faces">${faces}<span class="muted">${r.players.length}/6${r.spectators ? ` · 👀 ${r.spectators}` : ''}</span></div>
+        <div class="rl-faces">${faces}<span class="muted">${r.players.length}/${r.max || 6}${r.spectators ? ` · 👀 ${r.spectators}` : ''}</span></div>
         <div class="muted rl-status">${status}</div></div>
       <button class="${canSit ? '' : 'ghost'} rl-btn" data-join="${esc(r.code)}">${canSit ? 'Liity' : 'Katso 👀'}</button>
     </div>`;
