@@ -375,6 +375,17 @@
   .reactpop .viptitle { grid-column: 1 / -1; font-size: 12px; font-weight: 800; color: #ffd700; text-align: center; }
   .reactpop .vipemotes button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; background: rgba(255,215,0,.1); font-size: 24px; }
   .reactpop .vipemotes small { font-size: 10px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .throwpop { grid-template-columns: repeat(2, 1fr) !important; width: 250px; }
+  .throwpop .viptitle { grid-column: 1 / -1; color: var(--gold2) !important; font-size: 14px !important; font-weight: 800; text-align: center; }
+  .throwpop button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px !important; background: rgba(255,255,255,.06) !important; }
+  .throwpop .ti { font-size: 30px; width: 34px; height: 34px; display: grid; place-items: center; }
+  .throwpop .ti svg { width: 34px; height: 34px; }
+  .throwpop small { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .game-mode .opp { cursor: pointer; }
+  .tmthrow svg, .tmsplat svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+  .tmthrow { display: grid; place-items: center; }
+  .gothit { animation: gothit .5s; }
+  @keyframes gothit { 20% { transform: translateX(-6px) rotate(-2deg); } 50% { transform: translateX(5px) rotate(2deg); } 80% { transform: translateX(-3px); } }
   #tmLayer { position: fixed; inset: 0; z-index: 64; pointer-events: none; overflow: hidden; perspective: 900px; }
   .tm { position: absolute; transform: translate(-50%,-50%); line-height: 1; will-change: transform, opacity; }
   .tm svg.poop { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
@@ -1848,7 +1859,7 @@ const reactHTML = e => e === '💩' ? POOP_SVG : e;
 let fxSeen = null; // { taunt, bubble, react } – viimeksi näytetyt
 function processFx(fx) {
   if (!fx) return;
-  const ids = { taunt: fx.taunt ? fx.taunt.id : 0, bubble: fx.bubble ? fx.bubble.id : 0, react: Math.max(0, ...(fx.reacts || []).map(x => x.id)), temote: fx.temote ? fx.temote.id : 0 };
+  const ids = { taunt: fx.taunt ? fx.taunt.id : 0, bubble: fx.bubble ? fx.bubble.id : 0, react: Math.max(0, ...(fx.reacts || []).map(x => x.id)), temote: fx.temote ? fx.temote.id : 0, throw: Math.max(0, ...(fx.throws || []).map(x => x.id)) };
   if (!fxSeen) { fxSeen = ids; return; } // ensimmäinen lataus: ei toisteta vanhoja
   const age = x => fx.now - x.t;
   if (fx.taunt && fx.taunt.id > fxSeen.taunt && age(fx.taunt) < 4000) {
@@ -1858,6 +1869,7 @@ function processFx(fx) {
   if (fx.bubble && fx.bubble.id > fxSeen.bubble && age(fx.bubble) < 4000) showBubble(fx.bubble);
   for (const r of fx.reacts || []) if (r.id > fxSeen.react && age(r) < 4000) showReact(r);
   if (fx.temote && fx.temote.id > (fxSeen.temote || 0) && age(fx.temote) < 4000) showTableEmote(fx.temote);
+  for (const x of fx.throws || []) if (x.id > (fxSeen.throw || 0) && age(x) < 4000) showThrow(x);
   fxSeen = ids;
 }
 function avatarRect(p) {
@@ -2045,6 +2057,73 @@ const TM = {
     tmGone(c, 4300);
   },
 };
+// ================= heitot pelaajalta toiselle (kakka, kakku, ruusu, sydän) =================
+const THROW_ITEMS = [
+  { k: 'poop', label: 'Heitä kakalla' },
+  { k: 'cake', label: 'Heitä kakulla' },
+  { k: 'rose', label: 'Lähetä ruusu' },
+  { k: 'heart', label: 'Lähetä sydän' },
+];
+const CREAM_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 C40 6 42 14 48 12 C56 10 60 18 55 24 C62 28 60 38 53 39 C57 47 50 55 43 51 C41 59 30 60 27 53 C20 58 11 52 14 45 C5 43 4 32 11 29 C6 22 12 13 20 16 C21 9 27 6 32 6 Z" fill="#fffaf0" stroke="#e8dcc4" stroke-width="2"/><circle cx="26" cy="28" r="4" fill="#f7b7c9"/><circle cx="38" cy="34" r="3" fill="#f7b7c9"/><circle cx="33" cy="22" r="2.5" fill="#d62828"/></svg>`;
+const throwIco = k => k === 'poop' ? POOP_SVG : k === 'cake' ? '🎂' : k === 'rose' ? '🌹' : '❤️';
+function avatarCenter(p) {
+  const a = avatarRect(p);
+  return a ? { x: a.left + a.width / 2, y: a.top + a.height / 2, w: a.width } : null;
+}
+function showThrow(x) {
+  const from = avatarCenter(x.p) || { x: innerWidth / 2, y: innerHeight - 60, w: 50 };
+  const to = avatarCenter(x.to); if (!to) return;
+  const soft = x.k === 'rose' || x.k === 'heart';
+  const size = Math.max(52, to.w * 1.05);
+  const e = tmEl(throwIco(x.k), 'tm tmthrow', to.x, to.y);
+  e.style.width = e.style.height = size + 'px'; e.style.fontSize = size * .9 + 'px';
+  const dx = from.x - to.x, dy = from.y - to.y, lift = soft ? 60 : 140;
+  play(soft ? 'swish' : 'whoosh');
+  e.animate([
+    { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(.5) rotate(0deg)` },
+    { transform: `translate(-50%,-50%) translate(${dx * .5}px,${dy * .5 - lift}px) scale(1.3) rotate(${soft ? -12 : 300}deg)`, offset: .5 },
+    { transform: `translate(-50%,-50%) translate(0,0) scale(1) rotate(${soft ? 8 : 600}deg)` },
+  ], { duration: soft ? 1100 : 750, easing: soft ? 'ease-in-out' : 'cubic-bezier(.3,.1,.4,1)', fill: 'forwards' }).onfinish = () => {
+    const box = document.querySelector(`[data-p="${x.to}"]`);
+    if (x.k === 'poop' || x.k === 'cake') {
+      e.remove(); play('splat');
+      if (box) { box.classList.remove('gothit'); void box.offsetWidth; box.classList.add('gothit'); setTimeout(() => box.classList.remove('gothit'), 600); }
+      const sp = tmEl(x.k === 'poop' ? POOP_SVG : CREAM_SVG, 'tm tmsplat', to.x, to.y);
+      sp.style.width = sp.style.height = (size * 1.25) + 'px';
+      sp.animate([{ transform: 'translate(-50%,-50%) scale(1.5,.5)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.95,1.1)' }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) translateY(12px) scale(1)', opacity: .9, offset: .8 }, { transform: 'translate(-50%,-50%) translateY(22px) scale(.95)', opacity: 0 }], { duration: 2600, fill: 'forwards' });
+      tmGone(sp, 2700);
+      tmParticles(to.x, to.y, 12, x.k === 'poop' ? ['#6b3d17', '#8a5228', '#4a2a10'] : ['#fffaf0', '#f7b7c9', '#ffffff'], size * 1.3, 650, 8);
+    } else {
+      play('love');
+      e.animate([{ transform: 'translate(-50%,-50%) rotate(8deg) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.35)' }, { transform: 'translate(-50%,-50%) scale(1.1)' }, { transform: 'translate(-50%,-50%) scale(1.3)' }, { transform: 'translate(-50%,-50%) translateY(-24px) scale(1)', opacity: 0 }], { duration: 1900, fill: 'forwards' });
+      tmGone(e, 2000);
+      for (let i = 0; i < 6; i++) {
+        const h = tmEl(x.k === 'rose' ? '✨' : '💕', 'tm tmmini', to.x, to.y); h.style.fontSize = (size * .4) + 'px';
+        const a = -Math.PI / 2 + (i - 2.5) * .5;
+        h.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(-50%,-50%) translate(${Math.cos(a) * size}px,${Math.sin(a) * size}px) scale(1)`, opacity: 0 }], { duration: 1200, delay: i * 60, fill: 'both' });
+        tmGone(h, 1500);
+      }
+    }
+  };
+  if (x.k === 'poop' || x.k === 'cake') tmGone(e, 900);
+}
+// Klikkaa toisen pelaajan ruutua -> heittovalikko
+document.addEventListener('click', ev => {
+  const o = ev.target.closest('.opp[data-p]');
+  if (!o || ev.target.closest('button') || !data || !data.game || data.room.spectator) return;
+  const to = Number(o.dataset.p); if (to === data.room.you) return;
+  ev.stopPropagation();
+  let m = document.getElementById('throwPop'); if (m) m.remove();
+  const r = o.getBoundingClientRect();
+  m = document.createElement('div'); m.id = 'throwPop'; m.className = 'reactpop throwpop';
+  const nm = (data.game.players[to] || {}).name || '';
+  m.innerHTML = `<div class="viptitle">${esc(nm.replace(' 🤖', ''))}</div>` + THROW_ITEMS.map(t => `<button data-throw="${t.k}"><span class="ti">${throwIco(t.k)}</span><small>${t.label}</small></button>`).join('');
+  m.style.left = Math.max(6, Math.min(innerWidth - 256, r.left + r.width / 2 - 125)) + 'px';
+  m.style.top = (r.bottom + 6) + 'px';
+  m.onclick = e2 => { const b = e2.target.closest('[data-throw]'); if (!b) return; api('throw', { to, k: b.dataset.throw }).catch(() => {}); m.remove(); };
+  document.body.appendChild(m);
+  setTimeout(() => document.addEventListener('click', function off(e3) { if (!m.contains(e3.target)) m.remove(); document.removeEventListener('click', off); }), 0);
+});
 function showTableEmote(x) { if (TM[x.k] && data && data.game) try { TM[x.k](x.p); } catch (e) { console.error(e); } }
 let wasAfk = false;
 function toggleReactPop(btnEl) {
@@ -2521,7 +2600,8 @@ const sfx = {
   crackle: () => { for (let i = 0; i < 8; i++) noise(0.05, { vol: 0.25, freq: 4000, delay: i * 0.05 + Math.random() * 0.04 }); },
   rain: () => noise(3.2, { vol: 0.12, freq: 5000, q: 0.3, type: 'highpass' }),
   bark: () => { tone(520, 0.12, { type: 'sawtooth', vol: 0.18, slide: 0.6 }); tone(560, 0.14, { type: 'sawtooth', vol: 0.18, slide: 0.55, delay: 0.22 }); },
-  fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.2, delay: i * 0.12 })),
+  swish: () => noise(0.5, { vol: 0.12, freq: 2600, q: 0.4 }),
+  love: () => [784, 988, 1175].forEach((f, i) => tone(f, 0.3, { type: 'sine', vol: 0.16, delay: i * 0.1 })),
   card: () => { noise(0.09, { vol: 0.35, freq: 3200 }); tone(180, 0.06, { type: 'triangle', vol: 0.12, delay: 0.02 }); },
   turn: () => { tone(880, 0.18, { vol: 0.18 }); tone(1320, 0.25, { vol: 0.14, delay: 0.1 }); },
   win: () => { [523, 659, 784].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.18, delay: i * 0.07 })); },
