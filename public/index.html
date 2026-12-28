@@ -371,6 +371,38 @@
   .reactpop .herjat { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.12); }
   .reactpop .herjat button { font-size: 16px; font-weight: 700; text-align: left; padding: 7px 10px; color: var(--ink); background: rgba(255,255,255,.06); }
   .reactpop.herjapop .herjat { margin-top: 0; padding-top: 0; border-top: 0; }
+  .reactpop .vipemotes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(255,215,0,.35); }
+  .reactpop .viptitle { grid-column: 1 / -1; font-size: 12px; font-weight: 800; color: #ffd700; text-align: center; }
+  .reactpop .vipemotes button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; background: rgba(255,215,0,.1); font-size: 24px; }
+  .reactpop .vipemotes small { font-size: 10px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  #tmLayer { position: fixed; inset: 0; z-index: 64; pointer-events: none; overflow: hidden; perspective: 900px; }
+  .tm { position: absolute; transform: translate(-50%,-50%); line-height: 1; will-change: transform, opacity; }
+  .tm svg.poop { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+  .tmshadow { background: radial-gradient(ellipse at center, rgba(0,0,0,.6), rgba(0,0,0,0) 70%); border-radius: 50%; opacity: 0; }
+  .tmdot { border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+  .tmfly { font-size: 18px; }
+  .tmbomb .fuse { position: absolute; right: 18%; top: 4%; width: .16em; height: .16em; border-radius: 50%; background: #ffdd55; box-shadow: 0 0 10px 4px #ff9a1a; opacity: 0; }
+  .tmbomb.ticking .fuse { animation: fuse .2s infinite alternate; }
+  .tmbomb.ticking .tmemo { display: inline-block; animation: bombpulse .3s infinite alternate; }
+  @keyframes fuse { from { opacity: .3; transform: scale(.7); } to { opacity: 1; transform: scale(1.3); } }
+  @keyframes bombpulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+  .tmflash { border-radius: 50%; background: radial-gradient(circle, rgba(255,240,180,.95), rgba(255,140,30,.6) 40%, rgba(255,80,0,0) 70%); animation: tmflash .6s ease-out forwards; }
+  @keyframes tmflash { from { transform: translate(-50%,-50%) scale(.1); opacity: 1; } to { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
+  .tmbang { animation: tmbang .85s ease-out forwards; }
+  @keyframes tmbang { 0% { transform: translate(-50%,-50%) scale(.2); opacity: 1; } 60% { transform: translate(-50%,-50%) scale(1.2); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1.4); opacity: 0; } }
+  .tmsmoke { opacity: 0; animation: tmsmoke 1.6s ease-out forwards; }
+  @keyframes tmsmoke { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.5); } 30% { opacity: .85; } 100% { opacity: 0; transform: translate(-50%,-50%) translateY(-90px) scale(1.6); } }
+  body.tmshake #app { animation: tmshake .5s; }
+  @keyframes tmshake { 10%, 90% { transform: translate(-3px, 2px); } 30%, 70% { transform: translate(6px, -4px); } 50% { transform: translate(-7px, 3px); } }
+  .tmrocket { width: 5px; height: 18px; border-radius: 3px; background: linear-gradient(#fff, #ffb347); box-shadow: 0 6px 10px #ff9a1a; }
+  .tmcloud { filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)) brightness(.8); }
+  .tmdrop { width: 2px; height: 16px; background: linear-gradient(rgba(170,210,255,0), #aad2ff); border-radius: 2px; }
+  .tmzap { animation: tmflash2 .45s ease-out forwards; filter: drop-shadow(0 0 12px #fff59d); }
+  @keyframes tmflash2 { from { opacity: 1; transform: translate(-50%,-50%) scale(1.2); } to { opacity: 0; transform: translate(-50%,-50%) scale(1); } }
+  body.tmflashbg::after { content: ''; position: fixed; inset: 0; background: rgba(255,255,230,.35); z-index: 63; pointer-events: none; }
+  .tmdog .tmemo { display: inline-block; animation: dogbob .22s infinite alternate; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
+  @keyframes dogbob { from { transform: translateY(0); } to { transform: translateY(-14%); } }
+  .tmcrown { filter: drop-shadow(0 0 10px rgba(255,215,0,.8)); }
   .reactpop svg.poop, .reactfx svg.poop { width: 1.15em; height: 1.15em; display: block; margin: auto; }
   .poop .steam path { animation: steam 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
   .poop .steam .s2 { animation-delay: .5s; } .poop .steam .s3 { animation-delay: 1s; }
@@ -1816,7 +1848,7 @@ const reactHTML = e => e === '💩' ? POOP_SVG : e;
 let fxSeen = null; // { taunt, bubble, react } – viimeksi näytetyt
 function processFx(fx) {
   if (!fx) return;
-  const ids = { taunt: fx.taunt ? fx.taunt.id : 0, bubble: fx.bubble ? fx.bubble.id : 0, react: Math.max(0, ...(fx.reacts || []).map(x => x.id)) };
+  const ids = { taunt: fx.taunt ? fx.taunt.id : 0, bubble: fx.bubble ? fx.bubble.id : 0, react: Math.max(0, ...(fx.reacts || []).map(x => x.id)), temote: fx.temote ? fx.temote.id : 0 };
   if (!fxSeen) { fxSeen = ids; return; } // ensimmäinen lataus: ei toisteta vanhoja
   const age = x => fx.now - x.t;
   if (fx.taunt && fx.taunt.id > fxSeen.taunt && age(fx.taunt) < 4000) {
@@ -1825,6 +1857,7 @@ function processFx(fx) {
   }
   if (fx.bubble && fx.bubble.id > fxSeen.bubble && age(fx.bubble) < 4000) showBubble(fx.bubble);
   for (const r of fx.reacts || []) if (r.id > fxSeen.react && age(r) < 4000) showReact(r);
+  if (fx.temote && fx.temote.id > (fxSeen.temote || 0) && age(fx.temote) < 4000) showTableEmote(fx.temote);
   fxSeen = ids;
 }
 function avatarRect(p) {
@@ -1878,6 +1911,141 @@ function showReact(x) {
     setTimeout(() => el.remove(), 2000 + k * 120);
   }
 }
+// ================= Toverin erikoisemotet pöytään =================
+const TEMOTES = [
+  { k: 'poop', ico: '💩', label: 'Läjä pöytään' },
+  { k: 'bomb', ico: '💣', label: 'Pommi' },
+  { k: 'fireworks', ico: '🎆', label: 'Ilotulitus' },
+  { k: 'rain', ico: '⛈️', label: 'Ukkospilvi' },
+  { k: 'dograce', ico: '🐕', label: 'Koira juoksee' },
+  { k: 'crown', ico: '👑', label: 'Kruunu' },
+];
+function tmLayer() {
+  let L = document.getElementById('tmLayer');
+  if (!L) { L = document.createElement('div'); L.id = 'tmLayer'; document.body.appendChild(L); }
+  return L;
+}
+function tmEl(html, cls, x, y) {
+  const e = document.createElement('div'); e.className = 'tm ' + (cls || ''); e.innerHTML = html;
+  e.style.left = x + 'px'; e.style.top = y + 'px'; tmLayer().appendChild(e); return e;
+}
+const tmGone = (e, ms) => setTimeout(() => e.remove(), ms);
+function tableBox() {
+  const t = document.querySelector('.table');
+  const r = t ? t.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight * .6 };
+  return { ...JSON.parse(JSON.stringify(r)), cx: r.left + r.width / 2, cy: r.top + r.height / 2, s: Math.min(r.width, r.height) };
+}
+function senderPoint(p) {
+  const a = avatarRect(p);
+  if (a) return { x: a.left + a.width / 2, y: a.top + a.height / 2 };
+  return { x: innerWidth / 2, y: innerHeight - 60 }; // oma kuva alhaalla
+}
+// heitetty esine kaarena lähettäjältä pöydän keskelle (3D: kasvaa ylhäällä, varjo pöydässä)
+function tmThrow(el, from, to, dur, spin = 540) {
+  const dx = from.x - to.x, dy = from.y - to.y;
+  return el.animate([
+    { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(.35) rotate(0deg)` },
+    { transform: `translate(-50%,-50%) translate(${dx * .5}px,${dy * .5 - 160}px) scale(1.35) rotate(${spin * .5}deg)`, offset: .5 },
+    { transform: `translate(-50%,-50%) translate(0,0) scale(1) rotate(${spin}deg)` },
+  ], { duration: dur, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'forwards' });
+}
+function tmShadow(x, y, w, delay, life) {
+  const sh = tmEl('', 'tmshadow', x, y); sh.style.width = w + 'px'; sh.style.height = (w * .28) + 'px';
+  sh.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: .55, transform: 'translate(-50%,-50%) scale(1)' }], { duration: delay, fill: 'forwards' });
+  tmGone(sh, life);
+}
+function tmParticles(x, y, n, colors, spread, life, size = 8) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, d = spread * (.4 + Math.random() * .6);
+    const p = tmEl('', 'tmdot', x, y); p.style.width = p.style.height = size + 'px'; p.style.background = colors[i % colors.length];
+    p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+      { transform: `translate(-50%,-50%) translate(${Math.cos(a) * d}px,${Math.sin(a) * d + d * .35}px) scale(.3)`, opacity: 0 }],
+      { duration: life * (.7 + Math.random() * .3), easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' });
+    tmGone(p, life);
+  }
+}
+const TM = {
+  poop(p) {
+    const T = tableBox(), from = senderPoint(p), size = Math.max(90, T.s * .38);
+    tmShadow(T.cx, T.cy + size * .38, size * .9, 900, 4700);
+    const e = tmEl(POOP_SVG, 'tmpoop', T.cx, T.cy); e.style.width = e.style.height = size + 'px';
+    tmThrow(e, from, { x: T.cx, y: T.cy }, 900, 360).onfinish = () => {
+      play('splat');
+      e.animate([{ transform: 'translate(-50%,-50%) scale(1.25,.6)' }, { transform: 'translate(-50%,-50%) scale(.92,1.12)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 420, fill: 'forwards' });
+      tmParticles(T.cx, T.cy + size * .3, 14, ['#6b3d17', '#8a5228', '#4a2a10'], size * .9, 700, 10);
+      for (let k = 0; k < 2; k++) { // kärpäset
+        const f = tmEl('🪰', 'tmfly', T.cx, T.cy - size * .2);
+        f.animate([0, 1, 2, 3, 4].map(i => ({ transform: `translate(-50%,-50%) translate(${Math.cos(i * 1.6 + k * 3) * size * .5}px,${Math.sin(i * 2.1 + k) * size * .3 - size * .25}px)` })), { duration: 3200, iterations: 1, fill: 'forwards' });
+        tmGone(f, 3400);
+      }
+      setTimeout(() => e.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.6) translateY(30px)' }], { duration: 600, fill: 'forwards' }), 3200);
+    };
+    tmGone(e, 4600);
+  },
+  bomb(p) {
+    const T = tableBox(), from = senderPoint(p), size = Math.max(70, T.s * .24);
+    tmShadow(T.cx, T.cy + size * .45, size * .8, 800, 2600);
+    const e = tmEl('<span class="tmemo">💣</span><i class="fuse"></i>', 'tmbomb', T.cx, T.cy); e.style.fontSize = size + 'px';
+    play('whoosh');
+    tmThrow(e, from, { x: T.cx, y: T.cy }, 800, 200).onfinish = () => {
+      e.classList.add('ticking'); play('tick');
+      setTimeout(() => {
+        e.remove(); play('boom');
+        const fl = tmEl('', 'tmflash', T.cx, T.cy); fl.style.width = fl.style.height = (T.s * 1.1) + 'px'; tmGone(fl, 700);
+        const bang = tmEl('💥', 'tmbang', T.cx, T.cy); bang.style.fontSize = (size * 1.6) + 'px'; tmGone(bang, 900);
+        tmParticles(T.cx, T.cy, 26, ['#ffcf3a', '#ff7b1a', '#e23a1a', '#555'], T.s * .55, 900, 12);
+        for (let k = 0; k < 5; k++) { const sm = tmEl('💨', 'tmsmoke', T.cx + (k - 2) * size * .35, T.cy); sm.style.fontSize = (size * .7) + 'px'; sm.style.animationDelay = (k * 70) + 'ms'; tmGone(sm, 1800); }
+        document.body.classList.add('tmshake'); setTimeout(() => document.body.classList.remove('tmshake'), 600);
+      }, 1300);
+    };
+  },
+  fireworks() {
+    const T = tableBox(), cols = [['#ff4d6d', '#ffd166', '#fff'], ['#4dd0ff', '#b388ff', '#fff'], ['#7CFC00', '#ffd166', '#ff8c42']];
+    for (let k = 0; k < 4; k++) setTimeout(() => {
+      const x = T.left + T.width * (.2 + Math.random() * .6), y = T.top + T.height * (.15 + Math.random() * .35);
+      const r = tmEl('', 'tmrocket', x, T.top + T.height); play('whoosh');
+      r.animate([{ transform: 'translate(-50%,-50%) translateY(0)' }, { transform: `translate(-50%,-50%) translateY(${y - (T.top + T.height)}px)` }], { duration: 650, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }).onfinish = () => {
+        r.remove(); play('crackle');
+        tmParticles(x, y, 30, cols[k % 3], T.s * .32, 1300, 7);
+      };
+    }, k * 520);
+  },
+  rain() {
+    const T = tableBox(), w = Math.min(T.width * .7, 420);
+    const c = tmEl('☁️', 'tmcloud', T.cx, T.top + T.height * .18); c.style.fontSize = (w * .45) + 'px';
+    c.animate([{ opacity: 0, transform: 'translate(-50%,-50%) translateX(-60px)' }, { opacity: 1, transform: 'translate(-50%,-50%) translateX(0)', offset: .15 }, { opacity: 1, transform: 'translate(-50%,-50%) translateX(20px)', offset: .85 }, { opacity: 0, transform: 'translate(-50%,-50%) translateX(60px)' }], { duration: 3600, fill: 'forwards' });
+    tmGone(c, 3700); play('rain');
+    for (let i = 0; i < 40; i++) {
+      const d = tmEl('', 'tmdrop', T.cx + (Math.random() - .5) * w * .8, T.top + T.height * .25);
+      d.animate([{ transform: 'translateY(0)', opacity: .9 }, { transform: `translateY(${T.height * .65}px)`, opacity: .2 }], { duration: 600 + Math.random() * 300, delay: 300 + Math.random() * 2600, fill: 'both' });
+      tmGone(d, 3800);
+    }
+    setTimeout(() => { const z = tmEl('⚡', 'tmzap', T.cx + w * .1, T.top + T.height * .45); z.style.fontSize = (w * .3) + 'px'; tmGone(z, 500); play('boom'); document.body.classList.add('tmflashbg'); setTimeout(() => document.body.classList.remove('tmflashbg'), 180); }, 1500);
+  },
+  dograce() {
+    const T = tableBox(), size = Math.max(60, T.s * .28), y = T.cy + T.height * .12;
+    const d = tmEl('<span class="tmemo">🐕</span>', 'tmdog', T.left - size, y); d.style.fontSize = size + 'px';
+    play('bark');
+    d.animate([{ transform: 'translate(-50%,-50%) scaleX(-1)', left: (T.left - size) + 'px' }, { transform: 'translate(-50%,-50%) scaleX(-1)', left: (T.cx) + 'px', offset: .45 }, { transform: 'translate(-50%,-50%) scaleX(-1) rotate(-8deg)', left: (T.cx) + 'px', offset: .6 }, { transform: 'translate(-50%,-50%) scaleX(-1)', left: (T.left + T.width + size) + 'px' }], { duration: 3200, easing: 'linear', fill: 'forwards' });
+    tmGone(d, 3300);
+    setTimeout(() => { // pieni tuliainen pöytään
+      const pp = tmEl(POOP_SVG, 'tmpoop', T.cx - size * .35, y + size * .25); pp.style.width = pp.style.height = (size * .55) + 'px';
+      pp.animate([{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1.15)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 400, fill: 'forwards' });
+      play('splat'); setTimeout(() => pp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }), 2200); tmGone(pp, 2900);
+    }, 1700);
+  },
+  crown(p) {
+    const a = avatarRect(p) || { left: innerWidth / 2 - 30, top: innerHeight - 120, width: 60, height: 60 };
+    const x = a.left + a.width / 2, y = a.top - a.height * .15, size = Math.max(36, a.width * .9);
+    const c = tmEl('👑', 'tmcrown', x, y); c.style.fontSize = size + 'px';
+    c.animate([{ transform: 'translate(-50%,-50%) translateY(-140px) rotate(-30deg) scale(1.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) translateY(0) rotate(8deg) scale(1)', opacity: 1, offset: .55 }, { transform: 'translate(-50%,-50%) rotate(-4deg) scale(1.05)', offset: .75 }, { transform: 'translate(-50%,-50%) rotate(0) scale(1)', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'forwards' });
+    play('fanfare');
+    setTimeout(() => tmParticles(x, y, 18, ['#ffd700', '#fff6b0', '#ffb300'], a.width * 1.3, 900, 6), 500);
+    setTimeout(() => c.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%,-50%) translateY(-20px)' }], { duration: 600, fill: 'forwards' }), 3600);
+    tmGone(c, 4300);
+  },
+};
+function showTableEmote(x) { if (TM[x.k] && data && data.game) try { TM[x.k](x.p); } catch (e) { console.error(e); } }
 let wasAfk = false;
 function toggleReactPop(btnEl) {
   let pop = document.getElementById('reactPop');
@@ -1887,12 +2055,15 @@ function toggleReactPop(btnEl) {
   pop = document.createElement('div');
   pop.id = 'reactPop'; pop.className = 'reactpop';
   pop.innerHTML = REACTIONS.map(e => `<button data-e="${e}" title="${e === '💩' ? 'Höyryävä kakkaläjä' : ''}">${reactHTML(e)}</button>`).join('')
+    + (data && data.room.vip && data.game ? `<div class="vipemotes"><div class="viptitle">⭐ Toverin erikoiset</div>${TEMOTES.map(t => `<button data-tm="${t.k}"><span>${t.ico}</span><small>${t.label}</small></button>`).join('')}</div>` : '')
     + `<div class="herjat">${HERJAT.map((h, i) => `<button data-h="${i}">🗯️ ${esc(h)}</button>`).join('')}</div>`;
   const PW = 250;
   pop.style.left = Math.max(6, Math.min(innerWidth - PW - 6, r.left)) + 'px';
   if (r.top > innerHeight / 2) { pop.style.bottom = (innerHeight - r.top + 8) + 'px'; pop.style.left = Math.max(6, Math.min(innerWidth - PW - 6, r.right - PW)) + 'px'; }
   else pop.style.top = (r.bottom + 6) + 'px';
   pop.onclick = ev => {
+    const tm = ev.target.closest('[data-tm]');
+    if (tm) { api('temote', { k: tm.dataset.tm }).catch(() => {}); pop.remove(); return; }
     const h = ev.target.closest('[data-h]');
     if (h) { api('herja', { i: Number(h.dataset.h) }).catch(() => {}); pop.remove(); return; }
     const b = ev.target.closest('[data-e]'); if (!b) return; api('react', { e: b.dataset.e }); pop.remove();
@@ -2343,6 +2514,14 @@ function noise(dur, { vol = 0.3, delay = 0, freq = 2500, q = 0.8, type = 'bandpa
   src.connect(f).connect(g).connect(c.destination); src.start(t);
 }
 const sfx = {
+  splat: () => { noise(0.35, { vol: 0.5, freq: 380, q: 0.6, type: 'lowpass' }); tone(110, 0.25, { type: 'sine', vol: 0.3, slide: 0.5 }); },
+  whoosh: () => noise(0.45, { vol: 0.25, freq: 1400, q: 0.5 }),
+  tick: () => { for (let i = 0; i < 6; i++) tone(1800, 0.04, { type: 'square', vol: 0.08, delay: i * 0.2 }); },
+  boom: () => { noise(1.1, { vol: 0.8, freq: 160, q: 0.4, type: 'lowpass' }); tone(70, 0.8, { type: 'sine', vol: 0.5, slide: 0.4 }); },
+  crackle: () => { for (let i = 0; i < 8; i++) noise(0.05, { vol: 0.25, freq: 4000, delay: i * 0.05 + Math.random() * 0.04 }); },
+  rain: () => noise(3.2, { vol: 0.12, freq: 5000, q: 0.3, type: 'highpass' }),
+  bark: () => { tone(520, 0.12, { type: 'sawtooth', vol: 0.18, slide: 0.6 }); tone(560, 0.14, { type: 'sawtooth', vol: 0.18, slide: 0.55, delay: 0.22 }); },
+  fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.2, delay: i * 0.12 })),
   card: () => { noise(0.09, { vol: 0.35, freq: 3200 }); tone(180, 0.06, { type: 'triangle', vol: 0.12, delay: 0.02 }); },
   turn: () => { tone(880, 0.18, { vol: 0.18 }); tone(1320, 0.25, { vol: 0.14, delay: 0.1 }); },
   win: () => { [523, 659, 784].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.18, delay: i * 0.07 })); },
