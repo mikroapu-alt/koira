@@ -1851,8 +1851,8 @@ function renderMaija(conn) {
 }
 
 // ================= herjat, repliikit, reaktiot =================
-const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩'];
-const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!'];
+const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩', '🤮'];
+const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!', 'Paska peli!'];
 // Höyryävä koirankakkaläjä (oma piirros, höyry liikkuu)
 const POOP_SVG = `<svg class="poop" viewBox="0 0 64 64" aria-label="höyryävä kakkaläjä"><g class="steam" fill="none" stroke="#e9e2d6" stroke-width="2.6" stroke-linecap="round" opacity=".85"><path class="s1" d="M24 22 C20 17 28 13 24 7"/><path class="s2" d="M33 19 C29 13 37 9 33 3"/><path class="s3" d="M42 22 C38 17 46 13 42 7"/></g><path d="M10 56 C4 56 4 47 11 46 C8 40 14 35 20 37 C19 31 25 27 30 30 C31 25 38 25 39 30 C45 28 50 34 46 39 C53 39 56 46 52 49 C59 50 59 58 52 58 Z" fill="#7a4a22" stroke="#4a2a10" stroke-width="2"/><path d="M15 47 C22 50 34 50 44 46 M20 39 C26 41 34 41 40 38" fill="none" stroke="#4a2a10" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="27" cy="36" rx="4" ry="2" fill="#a06a3a" opacity=".7"/></svg>`;
 const reactHTML = e => e === '💩' ? POOP_SVG : e;
