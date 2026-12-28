@@ -13,7 +13,9 @@ const MJ = require('./maija');
 const GAMES = { koira: G, maija: MJ };
 const L = r => GAMES[r.gameType] || G;
 const Stats = require('./stats');
-const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️'];
+const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩'];
+// Pelaajien itse lähettämät herjat (pikavalikko). Botit eivät käytä näitä.
+const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!'];
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -333,6 +335,14 @@ function handle(body) {
       r.chatSeq++;
       r.chat.push({ id: r.chatSeq, name: sp.name, text, t: Date.now() });
       if (r.chat.length > 200) r.chat.shift();
+    } else if (op === 'herja') {
+      const text = HERJAT[Number(body.i)];
+      if (!text) throw new G.GameError('Tuntematon herja.');
+      if (sp.lastChat && Date.now() - sp.lastChat < 3000) throw new G.GameError('Hidasta vähän 🙂');
+      sp.lastChat = Date.now();
+      r.chatSeq++;
+      r.chat.push({ id: r.chatSeq, name: sp.name, text: '🗯️ ' + text, t: Date.now() });
+      if (r.chat.length > 200) r.chat.shift();
     } else if (op === 'avatar') {
       if (HUMAN_AVATARS.includes(body.avatar)) sp.avatar = body.avatar;
     } else if (op === 'leave') {
@@ -424,6 +434,31 @@ function handle(body) {
       if (me < 0) return { ok: true };
       if (extendForTyping(r, me)) broadcast(r);
       return { ok: true };
+    }
+    case 'herja': {
+      const text = HERJAT[Number(body.i)];
+      if (!text) throw new G.GameError('Tuntematon herja.');
+      const s = r.seats[me], now = Date.now();
+      if (s.lastHerja && now - s.lastHerja < 3000) throw new G.GameError('Hidasta vähän 🙂');
+      s.lastHerja = now; s.lastChat = now;
+      r.chatSeq++;
+      r.chat.push({ id: r.chatSeq, name: s.name, text: '🗯️ ' + text, t: now });
+      if (r.chat.length > 200) r.chat.shift();
+      if (r.game) { r.fxSeq = (r.fxSeq || 0) + 1; r.bubble = { id: r.fxSeq, p: me, text, t: now }; } // puhekupla pelaajan kuvan viereen
+      break;
+    }
+    case 'shuffleSeats': {
+      needHost();
+      if (r.game) throw new G.GameError('Järjestyksen voi arpoa vain aulassa pelien välillä.');
+      if (r.seats.length < 2) break;
+      const dealerSeat = r.seats[r.dealer], who = r.seats[me] ? r.seats[me].name : 'Vetäjä';
+      const old = r.seats.slice();
+      for (let i = r.seats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r.seats[i], r.seats[j]] = [r.seats[j], r.seats[i]]; }
+      // arvotaan uudelleen, jos järjestys pysyi täsmälleen samana
+      if (r.seats.every((x, i) => x === old[i])) r.seats.push(r.seats.shift());
+      if (dealerSeat) r.dealer = r.seats.indexOf(dealerSeat); // jakaja pysyy samana henkilönä
+      sysChat(r, '🔀', `${who} arpoi uuden istumajärjestyksen.`);
+      break;
     }
     case 'react': {
       const e = String(body.e || '');
