@@ -347,6 +347,14 @@
     border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
   .reactpop button { font-size: 26px; padding: 6px; background: transparent; border: 0; box-shadow: none; min-width: 0; min-height: 0; border-radius: 10px; }
   .reactpop button:hover { background: rgba(255,255,255,.1); }
+  .reactpop { width: 250px; box-sizing: border-box; grid-template-columns: repeat(5, 1fr) !important; }
+  .reactpop .herjat { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.12); }
+  .reactpop .herjat button { font-size: 16px; font-weight: 700; text-align: left; padding: 7px 10px; color: var(--ink); background: rgba(255,255,255,.06); }
+  .reactpop.herjapop .herjat { margin-top: 0; padding-top: 0; border-top: 0; }
+  .reactpop svg.poop, .reactfx svg.poop { width: 1.15em; height: 1.15em; display: block; margin: auto; }
+  .poop .steam path { animation: steam 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .poop .steam .s2 { animation-delay: .5s; } .poop .steam .s3 { animation-delay: 1s; }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(4px) scaleY(.7); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-6px) scaleY(1.1); } }
   .avatar { position: relative; }
   .zzz { position: absolute; right: -6px; top: -10px; font-size: 18px; animation: zzz 1.6s ease-in-out infinite; pointer-events: none; }
   @keyframes zzz { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .7; } 50% { transform: translateY(-6px) rotate(8deg); opacity: 1; } }
@@ -1151,6 +1159,7 @@ function renderLobby(conn) {
         ${R.spectators && R.spectators.length ? `<div class="muted" style="margin-top:8px">👀 Katsojat (pääsevät seuraavaan peliin): ${R.spectators.map(esc).join(', ')}</div>` : ''}
         <div class="row" style="margin-top:12px">
           ${R.host ? `<button class="ghost" id="addBot" ${R.seats.length >= (R.maxSeats || 6) ? 'disabled' : ''}>+ Lisää botti</button>` : ''}
+          ${R.host && R.seats.length >= 2 ? `<button class="ghost" id="shuffleSeats" title="Arpoo pelaajille uuden istumajärjestyksen">🔀 Arvo järjestys</button>` : ''}
           <span class="grow"></span>
           <button class="ghost small" id="leave">Poistu huoneesta</button>
         </div>
@@ -1177,6 +1186,7 @@ function renderLobby(conn) {
     catch { prompt('Kopioi linkki:', link); }
   });
   on('addBot', () => api('addBot'));
+  on('shuffleSeats', () => api('shuffleSeats'));
   if (R.host) $app.querySelectorAll('[data-decks]').forEach(b => b.onclick = () => { if (Number(b.dataset.decks) !== (R.decks || 1)) api('decks', { n: Number(b.dataset.decks) }); });
   if (R.host) $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { if (b.dataset.game !== R.gameType) api('gameType', { game: b.dataset.game }); });
   on('start', () => api('start'));
@@ -1762,7 +1772,11 @@ function renderMaija(conn) {
 }
 
 // ================= herjat, repliikit, reaktiot =================
-const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️'];
+const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩'];
+const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!'];
+// Höyryävä koirankakkaläjä (oma piirros, höyry liikkuu)
+const POOP_SVG = `<svg class="poop" viewBox="0 0 64 64" aria-label="höyryävä kakkaläjä"><g class="steam" fill="none" stroke="#e9e2d6" stroke-width="2.6" stroke-linecap="round" opacity=".85"><path class="s1" d="M24 22 C20 17 28 13 24 7"/><path class="s2" d="M33 19 C29 13 37 9 33 3"/><path class="s3" d="M42 22 C38 17 46 13 42 7"/></g><path d="M10 56 C4 56 4 47 11 46 C8 40 14 35 20 37 C19 31 25 27 30 30 C31 25 38 25 39 30 C45 28 50 34 46 39 C53 39 56 46 52 49 C59 50 59 58 52 58 Z" fill="#7a4a22" stroke="#4a2a10" stroke-width="2"/><path d="M15 47 C22 50 34 50 44 46 M20 39 C26 41 34 41 40 38" fill="none" stroke="#4a2a10" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="27" cy="36" rx="4" ry="2" fill="#a06a3a" opacity=".7"/></svg>`;
+const reactHTML = e => e === '💩' ? POOP_SVG : e;
 let fxSeen = null; // { taunt, bubble, react } – viimeksi näytetyt
 function processFx(fx) {
   if (!fx) return;
@@ -1819,7 +1833,7 @@ function showReact(x) {
   for (let k = 0; k < 3; k++) {
     const el = document.createElement('div');
     el.className = 'reactfx';
-    el.textContent = x.e;
+    el.innerHTML = reactHTML(x.e);
     el.style.left = (r.left + r.width / 2 + (k - 1) * 14) + 'px';
     el.style.top = (r.top + r.height / 2) + 'px';
     el.style.animationDelay = (k * 120) + 'ms';
@@ -1836,11 +1850,17 @@ function toggleReactPop(btnEl) {
   const r = btn.getBoundingClientRect();
   pop = document.createElement('div');
   pop.id = 'reactPop'; pop.className = 'reactpop';
-  pop.innerHTML = REACTIONS.map(e => `<button data-e="${e}">${e}</button>`).join('');
-  pop.style.left = Math.max(6, Math.min(innerWidth - 230, r.left)) + 'px';
-  if (r.top > innerHeight / 2) { pop.style.bottom = (innerHeight - r.top + 8) + 'px'; pop.style.left = Math.max(6, r.right - 230) + 'px'; }
+  pop.innerHTML = REACTIONS.map(e => `<button data-e="${e}" title="${e === '💩' ? 'Höyryävä kakkaläjä' : ''}">${reactHTML(e)}</button>`).join('')
+    + `<div class="herjat">${HERJAT.map((h, i) => `<button data-h="${i}">🗯️ ${esc(h)}</button>`).join('')}</div>`;
+  const PW = 250;
+  pop.style.left = Math.max(6, Math.min(innerWidth - PW - 6, r.left)) + 'px';
+  if (r.top > innerHeight / 2) { pop.style.bottom = (innerHeight - r.top + 8) + 'px'; pop.style.left = Math.max(6, Math.min(innerWidth - PW - 6, r.right - PW)) + 'px'; }
   else pop.style.top = (r.bottom + 6) + 'px';
-  pop.onclick = ev => { const b = ev.target.closest('[data-e]'); if (!b) return; api('react', { e: b.dataset.e }); pop.remove(); };
+  pop.onclick = ev => {
+    const h = ev.target.closest('[data-h]');
+    if (h) { api('herja', { i: Number(h.dataset.h) }).catch(() => {}); pop.remove(); return; }
+    const b = ev.target.closest('[data-e]'); if (!b) return; api('react', { e: b.dataset.e }); pop.remove();
+  };
   document.body.appendChild(pop);
   setTimeout(() => document.addEventListener('click', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); } document.removeEventListener('click', off); }), 0);
 }
@@ -2366,6 +2386,22 @@ let chatSeen = Number(localStorage.getItem('koira:chatSeen:' + roomCode) || 0), 
   const b = document.createElement('button'); b.type = 'button'; b.textContent = q;
   b.onclick = () => sendChat(q); document.getElementById('chatQuick').appendChild(b);
 });
+{ // 🗯️ Herjat: avaa listan valmiista herjoista
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = '🗯️'; b.title = 'Herjat'; b.id = 'herjaBtn';
+  b.onclick = e => {
+    e.stopPropagation();
+    let m = document.getElementById('herjaPop'); if (m) { m.remove(); return; }
+    const r = b.getBoundingClientRect();
+    m = document.createElement('div'); m.id = 'herjaPop'; m.className = 'reactpop herjapop';
+    m.innerHTML = `<div class="herjat">${HERJAT.map((h, i) => `<button data-h="${i}">🗯️ ${esc(h)}</button>`).join('')}</div>`;
+    m.style.left = Math.max(6, Math.min(innerWidth - 256, r.right - 250)) + 'px';
+    m.style.bottom = (innerHeight - r.top + 8) + 'px';
+    m.onclick = ev => { const h = ev.target.closest('[data-h]'); if (!h) return; api('herja', { i: Number(h.dataset.h) }).catch(() => {}); m.remove(); };
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) m.remove(); document.removeEventListener('click', off); }), 0);
+  };
+  document.getElementById('chatQuick').appendChild(b);
+}
 function setChatOpen(open) {
   chatOpen = open; chatPanel.classList.toggle('hidden', !open); document.body.classList.toggle('chatopen', open);
   if (open) { markChatSeen(); chatMsgs.scrollTop = chatMsgs.scrollHeight; if (matchMedia('(pointer:fine)').matches) chatInput.focus(); }
