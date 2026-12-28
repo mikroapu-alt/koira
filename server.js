@@ -16,6 +16,7 @@ const Stats = require('./stats');
 const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩'];
 // Erikoisemotet pöytään: vain näillä tunnuksilla (kirjautuneena)
 const VIP_ACCOUNTS = ['toveri'];
+const THROWS = ['poop', 'cake', 'rose', 'heart']; // pelaajalta toiselle (kaikille)
 const TABLE_EMOTES = ['poop', 'bomb', 'fireworks', 'rain', 'dograce', 'crown'];
 // Pelaajien itse lähettämät herjat (pikavalikko). Botit eivät käytä näitä.
 const HERJAT = ['Syö siitä!', 'Hyvää pyyntikorttia!', 'Hyvää valttia siinä!', 'Olipa runsas läjä!', 'Karmeeta paskaa!', 'Kiva peli!'];
@@ -122,7 +123,7 @@ function roomView(r, me, spec) {
       taunts: r.taunts || 'normal',
       lastLoser: r.lastLoser || null,
       vip: me >= 0 && !!r.seats[me] && VIP_ACCOUNTS.includes(r.seats[me].account),
-      fx: { taunt: r.taunt || null, bubble: r.bubble || null, reacts: (r.reacts || []).slice(-6), temote: r.temote || null, now: Date.now() },
+      fx: { taunt: r.taunt || null, bubble: r.bubble || null, reacts: (r.reacts || []).slice(-6), temote: r.temote || null, throws: (r.throws || []).slice(-6), now: Date.now() },
     },
     // Katsojat ja pelistä jo päässeet näkevät kaikkien kortit (odottelu ei ole niin tylsää)
     game: r.game ? L(r).view(r.game, me >= 0 ? me : null, { reveal: (me < 0 && !!spec) || (me >= 0 && !!r.game.players[me] && r.game.players[me].out && !r.game.players[me].left && r.game.phase !== 'over') }) : null,
@@ -455,6 +456,17 @@ function handle(body) {
       if (me < 0) return { ok: true };
       if (extendForTyping(r, me)) broadcast(r);
       return { ok: true };
+    }
+    case 'throw': {
+      const s = r.seats[me], now = Date.now(), k = String(body.k || ''), to = Number(body.to);
+      if (!THROWS.includes(k)) throw new G.GameError('Tuntematon heitto.');
+      if (!r.game) throw new G.GameError('Heittää voi vain pelin aikana.');
+      if (!r.seats[to] || to === me) throw new G.GameError('Valitse toinen pelaaja.');
+      if (s.lastThrow && now - s.lastThrow < 2500) return { ok: true };
+      s.lastThrow = now;
+      r.fxSeq = (r.fxSeq || 0) + 1;
+      r.throws = (r.throws || []).concat({ id: r.fxSeq, p: me, to, k, t: now }).slice(-6);
+      break;
     }
     case 'temote': {
       const s = r.seats[me], now = Date.now(), k = String(body.k || '');
