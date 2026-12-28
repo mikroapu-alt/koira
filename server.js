@@ -170,6 +170,23 @@ function startGame(r) {
   Stats.start(r);
 }
 
+// Pelattujen pelien laskuri (etusivulle). Alkuarvot arvioitu ajalta ennen laskuria.
+const store = require('./store');
+const PLAYED_START = { koira: 300, maija: 20 };
+let played = null, playedPending = { koira: 0, maija: 0 };
+store.get('count:games').then(v => {
+  played = { ...PLAYED_START, ...(v || {}) };
+  for (const k in playedPending) played[k] = (played[k] || 0) + playedPending[k];
+  if (!v || playedPending.koira || playedPending.maija) store.set('count:games', played).catch(() => {});
+}).catch(e => { console.error('laskuri:', e.message); played = { ...PLAYED_START }; });
+function countPlayed(r) {
+  if (!r.seats.some(s => !s.origBot)) return; // pelkkien bottien pelejä ei lasketa
+  const k = r.gameType === 'maija' ? 'maija' : 'koira';
+  if (!played) { playedPending[k]++; return; }
+  played[k] = (played[k] || 0) + 1;
+  store.set('count:games', played).catch(e => console.error('laskuri:', e.message));
+}
+
 function afterMove(r) {
   // Keräysvaihe päättyi: viimeinen erä näytetään hetken ennen kuin peli jatkuu
   if (r.game && r.game.phase === 'p2' && r.lastPhase === 'p1') r.holdUntil = Date.now() + 3800;
@@ -177,7 +194,7 @@ function afterMove(r) {
   try { FX.scan(r); } catch (e) { console.error('fx:', e); }
   try { Stats.track(r); } catch (e) { console.error('stats:', e); }
   if (r.game && r.game.phase === 'over' && !r.scored) {
-    r.scored = true; recordScores(r);
+    r.scored = true; recordScores(r); countPlayed(r);
     Stats.finish(r).catch(e => console.error('stats tallennus:', e.message));
   }
 }
@@ -641,11 +658,12 @@ const server = http.createServer(async (req, res) => {
         return {
           code: r.code, host: host ? host.name : '', players: r.seats.map(s => ({ name: s.name, bot: !!s.origBot, avatar: s.avatar })),
           state: playing ? 'playing' : (g ? 'over' : 'lobby'), phase: playing ? g.phase : null,
-          game: r.gameType || 'koira', spectators: (r.spectators || []).length, full: r.seats.length >= maxSeats(r), touched: r.touched,
+          game: r.gameType || 'koira', max: maxSeats(r), spectators: (r.spectators || []).length, full: r.seats.length >= maxSeats(r), touched: r.touched,
         };
       }).sort((a, b) => (a.state === 'playing') - (b.state === 'playing') || b.touched - a.touched).slice(0, 30);
       res.setHeader('Cache-Control', 'no-store');
-      return json(res, 200, { rooms: list.map(({ touched, ...x }) => x) });
+      const pl = played || PLAYED_START;
+      return json(res, 200, { rooms: list.map(({ touched, ...x }) => x), played: { koira: pl.koira || 0, maija: pl.maija || 0 } });
     }
     if (req.method === 'GET' && url.pathname === '/api/check') {
       const r = rooms.get(String(url.searchParams.get('room') || '').toUpperCase());
