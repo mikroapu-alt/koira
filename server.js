@@ -14,6 +14,16 @@ const GAMES = { koira: G, maija: MJ };
 const L = r => GAMES[r.gameType] || G;
 const Stats = require('./stats');
 const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤️', '💩', '🤮'];
+// ---------------------------------------------------------------- radio
+// Mp3:t ovat Cloudflare R2:ssa (ei kuluta Renderin kaistaa). Palvelin kertoo vain soittojärjestyksen ja aloitusajan.
+const RADIO = { base: 'https://pub-4ba0e92d528e448ab06e4c0256efde59.r2.dev/', tracks: require('./radio.json') };
+function radioOrder() { const o = RADIO.tracks.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
+function radioPos(rd, now = Date.now()) { // { k: indeksi order-listassa, off: sekunteja kappaleen alusta, left }
+  const total = rd.order.reduce((a, i) => a + RADIO.tracks[i].dur, 0);
+  let t = ((now - rd.start) / 1000) % total; if (t < 0) t += total;
+  for (let k = 0; k < rd.order.length; k++) { const d = RADIO.tracks[rd.order[k]].dur; if (t < d) return { k, off: t, left: d - t }; t -= d; }
+  return { k: 0, off: 0, left: RADIO.tracks[rd.order[0]].dur };
+}
 // Erikoisemotet pöytään: vain näillä tunnuksilla (kirjautuneena)
 const VIP_ACCOUNTS = ['toveri'];
 const THROWS = ['poop', 'cake', 'rose', 'heart']; // pelaajalta toiselle (kaikille)
@@ -58,7 +68,7 @@ function cleanName(s) {
 
 function createRoom() {
   const r = {
-    code: code(), seats: [], game: null, gameType: 'koira', sequences: true, decks: 1, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
+    code: code(), seats: [], game: null, gameType: 'koira', sequences: true, decks: 1, radio: { on: true, start: Date.now(), order: radioOrder() }, dealer: -1, chat: [], chatSeq: 0, turnLimit: 15, turnTimer: null, turnKey: null, deadline: null,
     scores: {}, mscores: {}, clients: new Set(), botTimer: null, touched: Date.now(),
   };
   rooms.set(r.code, r);
@@ -122,6 +132,7 @@ function roomView(r, me, spec) {
       chatSeq: r.chatSeq,
       taunts: r.taunts || 'normal',
       lastLoser: r.lastLoser || null,
+      radio: r.radio ? { on: r.radio.on, start: r.radio.start, order: r.radio.order } : null,
       vip: me >= 0 && !!r.seats[me] && VIP_ACCOUNTS.includes(r.seats[me].account),
       fx: { taunt: r.taunt || null, bubble: r.bubble || null, reacts: (r.reacts || []).slice(-6), temote: r.temote || null, throws: (r.throws || []).slice(-6), now: Date.now() },
     },
@@ -468,6 +479,14 @@ function handle(body) {
       r.throws = (r.throws || []).concat({ id: r.fxSeq, p: me, to, k, t: now }).slice(-6);
       break;
     }
+    case 'radio': {
+      needHost();
+      if (!r.radio) r.radio = { on: true, start: Date.now(), order: radioOrder() };
+      if (body.skip) { const p = radioPos(r.radio); r.radio.start -= Math.ceil(p.left * 1000) + 50; r.radio.on = true; }
+      else r.radio.on = !!body.on;
+      sysChat(r, '📻', body.skip ? 'Radio: seuraava kappale.' : `Radio ${r.radio.on ? 'päälle' : 'pois'}.`);
+      break;
+    }
     case 'temote': {
       const s = r.seats[me], now = Date.now(), k = String(body.k || '');
       if (!VIP_ACCOUNTS.includes(s.account)) throw new G.GameError('Erikoisemotet ovat vain Toverilla 😎');
@@ -677,6 +696,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size });
+    if (req.method === 'GET' && url.pathname === '/api/radio') return json(res, 200, RADIO);
     if (req.method === 'GET' && url.pathname === '/api/rooms') {
       // Julkinen lista huoneista, joissa on joku paikalla
       const list = [...rooms.values()].filter(r => r.clients.size > 0 && r.seats.some(s => !s.origBot)).map(r => {

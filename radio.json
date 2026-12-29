@@ -1,0 +1,47 @@
+[
+ {
+  "file": "en-nosta.mp3",
+  "title": "En Nosta",
+  "dur": 75.65
+ },
+ {
+  "file": "hoyrywa-lja.mp3",
+  "title": "Höyryävä läjä",
+  "dur": 115.8
+ },
+ {
+  "file": "illan-koira.mp3",
+  "title": "Illan Koira",
+  "dur": 107.99
+ },
+ {
+  "file": "koira-juoksee.mp3",
+  "title": "Koira Juoksee",
+  "dur": 102.03
+ },
+ {
+  "file": "karkikahinot.mp3",
+  "title": "Kärkikahinot",
+  "dur": 217.23
+ },
+ {
+  "file": "musta-maija.mp3",
+  "title": "Musta Maija",
+  "dur": 147.64
+ },
+ {
+  "file": "nostokoira.mp3",
+  "title": "Nostokoira",
+  "dur": 123.25
+ },
+ {
+  "file": "pyyntikortti.mp3",
+  "title": "Pyyntikortti",
+  "dur": 160.0
+ },
+ {
+  "file": "syo-siita.mp3",
+  "title": "Syö siitä",
+  "dur": 47.65
+ }
+]
