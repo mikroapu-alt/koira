@@ -754,6 +754,7 @@
 <div class="wrap" id="app"></div>
 <div id="toast" class="toast hidden"></div>
 <div id="controls">
+  <button id="radioBtn" title="Radio">📻</button>
   <button id="sfxBtn" title="Ääniefektit">🔊</button>
 </div>
 <div id="chatToasts"></div>
@@ -1191,6 +1192,11 @@ function showLobbySettings() {
     <label class="row setline"><span>Herjat</span><select id="taunts" ${dis}>${[['off', 'pois'], ['normal', 'normaalit'], ['rough', 'rajut (aikuisille)']].map(([v, t]) => `<option value="${v}" ${R.taunts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <h3 class="sh">Äänet</h3>
     <label class="row setline"><input type="checkbox" id="setSfx" style="width:22px;height:22px" ${settings.sfx ? 'checked' : ''}><span>🔊 Ääniefektit</span></label>
+    <h3 class="sh">📻 Radio</h3>
+    <label class="row setline"><input type="checkbox" id="setRadio" style="width:22px;height:22px" ${radio.want ? 'checked' : ''}><span>Kuuntele radiota</span></label>
+    <label class="row setline"><span>Äänenvoimakkuus</span><input type="range" id="setRadioVol" min="0" max="1" step="0.05" value="${radio.vol}" style="flex:1"></label>
+    <div class="muted small" id="radioNow" style="margin:-2px 0 6px"></div>
+    ${R.host ? `<div class="row setline" style="flex-wrap:nowrap;gap:8px"><label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0"><input type="checkbox" id="setRadioRoom" style="width:22px;height:22px;flex:none" ${R.radio && R.radio.on ? 'checked' : ''}><span>Radio päällä huoneessa</span></label><button class="ghost small" id="setRadioSkip" style="flex:none;width:auto">⏭ Seuraava</button></div>` : ''}
     <label class="row setline"><span>🃏 Omat kortit (Koira)</span><select id="setHand"><option value="2d" ${settings.hand3d ? '' : 'selected'}>2D (tasainen rivi)</option><option value="3d" ${settings.hand3d ? 'selected' : ''}>3D-käsi (testi)</option></select></label>
     <div class="row" style="margin-top:14px"><button class="ghost small" id="setRules">📖 Säännöt</button><button class="ghost small" id="setStats">📊 Tilastot</button><span class="grow"></span><button data-close>Valmis</button></div>`, 'loginpanel setmodal');
   const q = id => o.querySelector('#' + id);
@@ -1202,6 +1208,11 @@ function showLobbySettings() {
   }
   q('setSfx').onchange = () => { if (q('setSfx').checked !== settings.sfx) document.getElementById('sfxBtn').click(); };
   q('setHand').onchange = () => setHand3d(q('setHand').value === '3d');
+  q('setRadio').onchange = () => setRadioWant(q('setRadio').checked);
+  q('setRadioVol').oninput = () => { radio.vol = Number(q('setRadioVol').value); localStorage.setItem('koira:radioVol', String(radio.vol)); if (radio.audio) radio.audio.volume = radio.vol; };
+  if (q('setRadioRoom')) q('setRadioRoom').onchange = () => api('radio', { on: q('setRadioRoom').checked });
+  if (q('setRadioSkip')) q('setRadioSkip').onclick = () => api('radio', { skip: true });
+  paintRadio();
   q('setRules').onclick = () => { o.remove(); showRules(); };
   q('setStats').onclick = () => { o.remove(); showStats(); };
 }
@@ -1219,6 +1230,7 @@ function renderLobby(conn) {
       <div><div class="muted">Huonekoodi</div><div class="code">${R.code}</div></div>
       <span class="grow"></span>
       <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><span class="l-long">Lähetä WhatsAppilla</span><span class="l-short">📲 Jaa</span></a>
+      <button id="lobbyRadio" class="ghost" title="Radio">📻</button>
       <button id="lobbySettings" class="ghost"><span class="l-long">⚙️ Asetukset</span><span class="l-short">⚙️</span></button>
     </div>
     <div class="lobbygrid">
@@ -2563,6 +2575,53 @@ document.getElementById('sfxBtn').onclick = () => {
   paintControls(); if (settings.sfx) sfx.pop();
 };
 paintControls();
+// ---------------------------------------------------------------- radio (mp3:t R2:sta, ei kuluta Renderin kaistaa)
+const radio = { tracks: null, base: '', audio: null, key: '', want: localStorage.getItem('koira:radio') !== '0', vol: Number(localStorage.getItem('koira:radioVol') || 0.5), title: '' };
+fetch('/api/radio').then(r => r.json()).then(j => { radio.tracks = j.tracks; radio.base = j.base; radioSync(); }).catch(() => {});
+function radioPosC(rd, now) {
+  const tr = radio.tracks, total = rd.order.reduce((a, i) => a + tr[i].dur, 0);
+  let t = ((now - rd.start) / 1000) % total; if (t < 0) t += total;
+  for (let k = 0; k < rd.order.length; k++) { const d = tr[rd.order[k]].dur; if (t < d) return { k, off: t }; t -= d; }
+  return { k: 0, off: 0 };
+}
+function serverNow() { const fx = data && data.room && data.room.fx; return Date.now() + (fx && fx.now && radio.skewAt === fx.now ? radio.skew : 0); }
+function radioSync() {
+  const R = data && data.room, rd = R && R.radio;
+  if (R && R.fx && R.fx.now && radio.skewAt !== R.fx.now) { radio.skewAt = R.fx.now; radio.skew = R.fx.now - Date.now(); }
+  const should = !!(rd && rd.on && radio.want && radio.tracks && radio.tracks.length && audioUnlocked && rd.order && rd.order.length);
+  if (!should) {
+    if (radio.audio && !radio.audio.paused) radio.audio.pause();
+    radio.key = ''; radio.title = ''; paintRadio(); return;
+  }
+  const pos = radioPosC(rd, serverNow()), tr = radio.tracks[rd.order[pos.k]];
+  if (!radio.audio) { radio.audio = new Audio(); radio.audio.preload = 'auto'; radio.audio.onended = () => setTimeout(radioSync, 150); }
+  const a = radio.audio; a.volume = Math.max(0, Math.min(1, radio.vol));
+  const key = rd.start + ':' + pos.k + ':' + tr.file;
+  if (radio.key !== key) {
+    radio.key = key; radio.title = tr.title;
+    a.src = radio.base + encodeURIComponent(tr.file);
+    a.addEventListener('loadedmetadata', () => { try { a.currentTime = radioPosC(rd, serverNow()).off; } catch (e) {} a.play().catch(() => {}); }, { once: true });
+    a.load();
+    if (data && data.game) toast(`📻 Nyt soi: ${tr.title}`);
+  } else {
+    if (a.readyState >= 1 && Math.abs(a.currentTime - pos.off) > 4 && pos.off < tr.dur - 2) { try { a.currentTime = pos.off; } catch (e) {} }
+    if (a.paused && a.readyState >= 1) a.play().catch(() => {});
+  }
+  paintRadio();
+}
+function setRadioWant(v) { radio.want = !!v; localStorage.setItem('koira:radio', v ? '1' : '0'); radioSync(); }
+function paintRadio() {
+  const rd = data && data.room && data.room.radio, on = !!(rd && rd.on && radio.want);
+  document.querySelectorAll('#radioBtn, #lobbyRadio').forEach(b => {
+    b.classList.toggle('off', !on);
+    b.title = !rd || !rd.on ? 'Radio on pois päältä tässä huoneessa' : radio.want ? (radio.title ? `📻 Nyt soi: ${radio.title} (paina mykistääksesi)` : 'Radio päällä') : 'Radio mykistetty – paina kuunnellaksesi';
+  });
+  const np = document.getElementById('radioNow'); if (np) np.textContent = radio.title ? `Nyt soi: ${radio.title}` : (rd && !rd.on ? 'Radio on pois päältä' : (radio.want ? 'Odottaa…' : 'Mykistetty'));
+}
+document.getElementById('radioBtn').onclick = () => setRadioWant(!radio.want);
+document.addEventListener('click', e => { if (e.target.closest('#lobbyRadio')) setRadioWant(!radio.want); });
+document.addEventListener('pointerdown', () => setTimeout(radioSync, 50), { once: true });
+setInterval(radioSync, 2500);
 
 // ---------------------------------------------------------------- ääniefektit (syntetisoitu, ei tiedostoja)
 let actx = null;
