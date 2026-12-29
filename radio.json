@@ -43,5 +43,90 @@
   "file": "syo-siita.mp3",
   "title": "Syö siitä",
   "dur": 47.65
+ },
+ {
+  "file": "hyllybaarin-blues.mp3",
+  "title": "Hyllybaarin blues",
+  "dur": 321.07
+ },
+ {
+  "file": "hyllybaarin-kuninkaat.mp3",
+  "title": "Hyllybaarin kuninkaat",
+  "dur": 353.23
+ },
+ {
+  "file": "hyvaa-pyyntikorttia.mp3",
+  "title": "Hyvää pyyntikorttia",
+  "dur": 193.22
+ },
+ {
+  "file": "kakkonen-kadessa.mp3",
+  "title": "Kakkonen kädessä",
+  "dur": 187.56
+ },
+ {
+  "file": "kesayon-koirapeli.mp3",
+  "title": "Kesäyön koirapeli",
+  "dur": 148.32
+ },
+ {
+  "file": "kiva-peli.mp3",
+  "title": "Kiva peli",
+  "dur": 240.02
+ },
+ {
+  "file": "koiran-kanssa-lenkille.mp3",
+  "title": "Koiran kanssa lenkille",
+  "dur": 304.03
+ },
+ {
+  "file": "koiran-kosto.mp3",
+  "title": "Koiran kosto",
+  "dur": 193.63
+ },
+ {
+  "file": "kortit-tanssii.mp3",
+  "title": "Kortit tanssii",
+  "dur": 261.36
+ },
+ {
+  "file": "mahtava-suma.mp3",
+  "title": "Mahtava suma",
+  "dur": 116.59
+ },
+ {
+  "file": "minni-neiti-rakastaa.mp3",
+  "title": "Minni-neiti rakastaa",
+  "dur": 177.24
+ },
+ {
+  "file": "pieni-nostokoira.mp3",
+  "title": "Pieni nostokoira",
+  "dur": 190.94
+ },
+ {
+  "file": "riskeeraa.mp3",
+  "title": "Riskeeraa",
+  "dur": 146.42
+ },
+ {
+  "file": "tulinen-valtti.mp3",
+  "title": "Tulinen valtti",
+  "dur": 252.19
+ },
+ {
+  "file": "valttien-juhla.mp3",
+  "title": "Valttien juhla",
+  "dur": 166.82
+ },
+ {
+  "file": "valttikuume.mp3",
+  "title": "Valttikuume",
+  "dur": 156.38
+ },
+ {
+  "file": "viimeinen-kortti.mp3",
+  "title": "Viimeinen kortti",
+  "dur": 179.64
  }
 ]
