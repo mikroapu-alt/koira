@@ -128,5 +128,41 @@
   "file": "viimeinen-kortti.mp3",
   "title": "Viimeinen kortti",
   "dur": 179.64
+ },
+ {
+  "file": "mainos1.mp3",
+  "title": "📢 Mainostauko",
+  "dur": 78.84,
+  "ad": true
+ },
+ {
+  "file": "mainos2.mp3",
+  "title": "📢 Mainostauko",
+  "dur": 79.56,
+  "ad": true
+ },
+ {
+  "file": "mainos3.mp3",
+  "title": "📢 Mainostauko",
+  "dur": 98.66,
+  "ad": true
+ },
+ {
+  "file": "mainos4.mp3",
+  "title": "📢 Mainostauko",
+  "dur": 97.63,
+  "ad": true
+ },
+ {
+  "file": "mainos5.mp3",
+  "title": "📢 Mainostauko",
+  "dur": 111.74,
+  "ad": true
+ },
+ {
+  "file": "mainos6.mp3",
+  "title": "📢 Mainostauko",
+  "dur": 103.22,
+  "ad": true
  }
 ]

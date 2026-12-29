@@ -17,7 +17,23 @@ const REACTIONS = ['😂', '😱', '👏', '🐕', '🔥', '🙈', '😡', '❤�
 // ---------------------------------------------------------------- radio
 // Mp3:t ovat Cloudflare R2:ssa (ei kuluta Renderin kaistaa). Palvelin kertoo vain soittojärjestyksen ja aloitusajan.
 const RADIO = { base: 'https://pub-4ba0e92d528e448ab06e4c0256efde59.r2.dev/', tracks: require('./radio.json') };
-function radioOrder() { const o = RADIO.tracks.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
+const AD_EVERY = 5; // mainos joka viidennen biisin jälkeen
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function radioOrder() {
+  const songs = [], ads = [];
+  RADIO.tracks.forEach((t, i) => (t.ad ? ads : songs).push(i));
+  shuffle(songs);
+  if (!ads.length) return songs;
+  const o = []; let lastAd = -1;
+  songs.forEach((s, n) => {
+    o.push(s);
+    if ((n + 1) % AD_EVERY === 0) { // satunnainen mainos, ei samaa kahdesti peräkkäin
+      let a; do { a = ads[Math.floor(Math.random() * ads.length)]; } while (ads.length > 1 && a === lastAd);
+      o.push(a); lastAd = a;
+    }
+  });
+  return o;
+}
 function radioPos(rd, now = Date.now()) { // { k: indeksi order-listassa, off: sekunteja kappaleen alusta, left }
   const total = rd.order.reduce((a, i) => a + RADIO.tracks[i].dur, 0);
   let t = ((now - rd.start) / 1000) % total; if (t < 0) t += total;
