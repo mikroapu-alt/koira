@@ -1201,6 +1201,7 @@ function showLobbySettings() {
     <label class="row setline"><input type="checkbox" id="setSfx" style="width:22px;height:22px" ${settings.sfx ? 'checked' : ''}><span>🔊 Ääniefektit</span></label>
     <h3 class="sh">📻 Radio</h3>
     <label class="row setline"><input type="checkbox" id="setRadio" style="width:22px;height:22px" ${radio.want ? 'checked' : ''}><span>Kuuntele radiota</span></label>
+    <label class="row setline"><input type="checkbox" id="setDj" style="width:22px;height:22px" ${radio.dj ? 'checked' : ''}><span>DogFM-juontaja 🎙️</span></label>
     <label class="row setline"><span>Äänenvoimakkuus</span><input type="range" id="setRadioVol" min="0" max="1" step="0.05" value="${radio.vol}" style="flex:1"></label>
     <div class="muted small" id="radioNow" style="margin:-2px 0 6px"></div>
     ${R.host ? `<div class="row setline" style="flex-wrap:nowrap;gap:8px"><label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0"><input type="checkbox" id="setRadioRoom" style="width:22px;height:22px;flex:none" ${R.radio && R.radio.on ? 'checked' : ''}><span>Radio päällä huoneessa</span></label><button class="ghost small" id="setRadioSkip" style="flex:none;width:auto">⏭ Seuraava</button></div>` : ''}
@@ -1216,7 +1217,8 @@ function showLobbySettings() {
   q('setSfx').onchange = () => { if (q('setSfx').checked !== settings.sfx) document.getElementById('sfxBtn').click(); };
   q('setHand').onchange = () => setHand3d(q('setHand').value === '3d');
   q('setRadio').onchange = () => setRadioWant(q('setRadio').checked);
-  q('setRadioVol').oninput = () => { radio.vol = Number(q('setRadioVol').value); localStorage.setItem('koira:radioVol', String(radio.vol)); if (radio.audio) radio.audio.volume = radio.vol; };
+  q('setDj').onchange = () => setDj(q('setDj').checked);
+  q('setRadioVol').oninput = () => { radio.vol = Number(q('setRadioVol').value); localStorage.setItem('koira:radioVol', String(radio.vol)); radioVol(); };
   if (q('setRadioRoom')) q('setRadioRoom').onchange = () => api('radio', { on: q('setRadioRoom').checked });
   if (q('setRadioSkip')) q('setRadioSkip').onclick = () => api('radio', { skip: true });
   paintRadio();
@@ -2598,19 +2600,22 @@ function radioSync() {
   const should = !!(rd && rd.on && radio.want && radio.tracks && radio.tracks.length && audioUnlocked && rd.order && rd.order.length);
   if (!should) {
     if (radio.audio && !radio.audio.paused) radio.audio.pause();
+    if (radio.key && 'speechSynthesis' in window) { speechSynthesis.cancel(); radio.duck = false; }
     radio.key = ''; radio.title = ''; paintRadio(); return;
   }
   const pos = radioPosC(rd, serverNow()), tr = radio.tracks[rd.order[pos.k]];
   if (!radio.audio) { radio.audio = new Audio(); radio.audio.preload = 'auto'; radio.audio.onended = () => setTimeout(radioSync, 150); }
-  const a = radio.audio; a.volume = Math.max(0, Math.min(1, radio.vol));
+  const a = radio.audio; radioVol();
   const key = rd.start + ':' + pos.k + ':' + tr.file;
   if (radio.key !== key) {
-    radio.key = key; radio.title = tr.title;
+    radio.key = key; radio.title = (tr.artist ? tr.artist + ' – ' : '') + tr.title;
     a.src = radio.base + encodeURIComponent(tr.file);
     a.addEventListener('loadedmetadata', () => { try { a.currentTime = radioPosC(rd, serverNow()).off; } catch (e) {} a.play().catch(() => {}); }, { once: true });
     a.load();
-    if (data && data.game) toast(`📻 Nyt soi: ${tr.title}`);
+    if (data && data.game) toast(`📻 DogFM: ${tr.artist ? tr.artist + ' – ' : ''}${tr.title}`);
+    if (!tr.ad && pos.off < 6) djIntro(rd, pos.k);
   } else {
+    if (!tr.ad && tr.dur - pos.off < 14 && tr.dur - pos.off > 3) djOutro(rd, pos.k);
     if (a.readyState >= 1 && Math.abs(a.currentTime - pos.off) > 4 && pos.off < tr.dur - 2) { try { a.currentTime = pos.off; } catch (e) {} }
     if (a.paused && a.readyState >= 1) a.play().catch(() => {});
   }
@@ -2625,6 +2630,89 @@ function paintRadio() {
   });
   const np = document.getElementById('radioNow'); if (np) np.textContent = radio.title ? `Nyt soi: ${radio.title}` : (rd && !rd.on ? 'Radio on pois päältä' : (radio.want ? 'Odottaa…' : 'Mykistetty'));
 }
+// ---------------------------------------------------------------- DogFM-juontaja (selaimen puhesyntetisaattori, ei tiedostoja eikä kaistaa)
+// Juonnot valitaan huoneen soittolistan perusteella, joten kaikki huoneessa kuulevat saman juonnon.
+radio.dj = localStorage.getItem('koira:dj') !== '0'; radio.duck = false; radio.djKeys = {};
+function radioVol() { if (radio.audio) radio.audio.volume = Math.max(0, Math.min(1, radio.vol * (radio.duck ? 0.3 : 1))); }
+function djVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices().filter(v => /^fi/i.test(v.lang));
+  return vs.find(v => /google/i.test(v.name)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
+function djHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const DJ_INTRO = [
+  'Seuraavaksi {a}: {t}!', 'Tässä tulee {a}: {t}.', 'DogFM soittaa: {a}, {t}.', 'Kappale {t}, esittäjänä {a}. Olkaa hyvä.',
+  'Ja sitten {a}! Biisi nimeltä {t}.', 'Nostetaan tunnelmaa: {a}, {t}.', 'Pyynnöstä, tai ei kenenkään pyynnöstä: {a}, {t}.',
+];
+const DJ_OUTRO = ['Se oli {a}, {t}.', 'Siinä kuultiin {a}: {t}.', 'Kaunista. {a}, {t}.', '{t}. {a}. Mitä sanoa. Ei mitään.'];
+const DJ_NEXT = ['Seuraavaksi {a}: {t}.', 'Ja heti perään {a}, {t}.', 'Mutta nyt: {a}, {t}!'];
+const DJ_TOAD = ['Ja nyt pieni mainoskatko. Älkää menkö mihinkään.', 'Mainoksia. Pysykää kanavalla, tai älkää, ihan sama.', 'Seuraavaksi viesti sponsoreiltamme. Meillä on niitä!'];
+const DJ_BANTER = [
+  'Täällä DogFM. Kello on... no, en tiedä. Mutta jollakin on varmasti valtti.',
+  'Sääennuste: pöydällä pilvistä, paikoin kakkosia.',
+  'Kuulijan terveiset: Rauno haluaa kertoa, että sukat seisoo taas nurkassa.',
+  'Muistakaa juoda vettä. Tai jotain. En ole lääkäri.',
+  'Studiossa haisee vähän koiralta. Ei se mitään, niin aina.',
+  'Liikennetiedote: hyllybaarin edessä ruuhkaa. Koira odottaa ovella.',
+  'Juontajan vinkki: jos et voi lyödä, nosta. Toimii elämässäkin.',
+  'Minulla on kuulokkeet väärin päin. Kukaan ei huomannut. Jatketaan.',
+  'Kuulijakilpailu: arvaa, montako korttia minulla on kädessä. Oikea vastaus: ei yhtään. Olen radiossa.',
+  'Studion koira söi juuri käsikirjoituksen. Improvisoidaan.',
+  'Tiesitkö, että ässä on isompi kuin kakkonen? Nyt tiedät. Ole hyvä.',
+  'Pieni hiljainen hetki niille, jotka jäivät viime pelissä koiraksi. ... No niin, riittää.',
+  'Tämän juonnon on sponsoroinut... ei kukaan. Kukaan ei halunnut.',
+  'Terveisiä mummolle! Mummo ei kuuntele, mutta silti.',
+  'Uutisia: paikallinen mies nosti koko pakan. Hän voi hyvin olosuhteisiin nähden.',
+  'Yritin keittää kahvia, mutta keitin vahingossa korttipakan. Maistuu valtilta.',
+  'Joku soitti studioon ja kysyi, onko pata valttia. En tiedä. Lopeta soittelu.',
+  'Muistutus: Musta Maija ei ole oikea ihminen. Älkää soittako hänelle.',
+  'Sää huomiseksi: aamulla koiralenkki, illalla koirapeli, yöllä katumus.',
+  'Olen DJ Hännänheilutus ja teen tätä ilmaiseksi. Sen kyllä kuulee.',
+  'Kuulijat kysyvät, miksi puhun niin paljon. Hyvä kysymys. Seuraava biisi.',
+  'Jos kuulet tämän, olet radion ääressä. Tai sitten et, ja tämä on aika outoa.',
+  'Pikainen kysely: kuka on paras korttipelaaja? Minä. Kysely suljettu.',
+  'Studioon tuotiin pullaa. Se ei ollut minulle. Söin sen silti.',
+  'DogFM. Ainoa radiokanava, jota koirakin kuuntelee. Vähän vastahakoisesti.',
+  'Jos joku näki punaisen villasukan, se on minun. Palkkiota ei ole.',
+  'Hyvää pyyntikorttia kaikille kuulijoille. Paitsi sinulle. Tiedät kyllä miksi.',
+  'Tänään on muuten tasan yhtä kauan seuraavaan perjantaihin kuin eilen, miinus yksi päivä.',
+];
+function djFill(tpl, tr) { return tpl.replace('{a}', tr.artist || 'tuntematon artisti').replace('{t}', tr.title); }
+function djPick(arr, seed) { return arr[djHash(seed) % arr.length]; }
+function djSongNo(rd, k) { let n = 0; for (let i = 0; i <= k; i++) if (!radio.tracks[rd.order[i]].ad) n++; return n; }
+function djMode(rd, k) { return djHash(rd.start + ':m:' + k) % 4 === 0 ? 'outro' : 'intro'; } // noin joka 4. kappale juonnetaan lopun päälle
+function djSay(text) {
+  if (!radio.dj || !radio.want || !text) return;
+  const v = djVoice(); if (!v) return; // ei suomenkielistä ääntä laitteessa -> ei juontoa
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.05; u.pitch = 1;
+    u.volume = Math.max(0.2, Math.min(1, radio.vol * 1.6));
+    u.onstart = () => { radio.duck = true; radioVol(); };
+    u.onend = u.onerror = () => { radio.duck = false; radioVol(); };
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function djIntro(rd, k) {
+  const id = rd.start + ':i:' + k; if (radio.djKeys[id]) return; radio.djKeys[id] = 1;
+  const pk = (k - 1 + rd.order.length) % rd.order.length, prev = radio.tracks[rd.order[pk]];
+  if (!prev.ad && djMode(rd, pk) === 'outro') return; // edellisen lopussa jo kerrottiin tämä
+  if (djMode(rd, k) === 'outro') return; // tämä juonnetaan lopussa
+  const tr = radio.tracks[rd.order[k]], seed = rd.start + ':' + k;
+  const banter = djSongNo(rd, k) % 3 === 0 ? djPick(DJ_BANTER, seed + 'b') + ' ' : '';
+  djSay(banter + djFill(djPick(DJ_INTRO, seed), tr));
+}
+function djOutro(rd, k) {
+  if (djMode(rd, k) !== 'outro') return;
+  const id = rd.start + ':o:' + k; if (radio.djKeys[id]) return; radio.djKeys[id] = 1;
+  const tr = radio.tracks[rd.order[k]], seed = rd.start + ':' + k;
+  const nk = (k + 1) % rd.order.length, nx = radio.tracks[rd.order[nk]];
+  const banter = djSongNo(rd, k) % 3 === 0 ? ' ' + djPick(DJ_BANTER, seed + 'b') : '';
+  const next = nx.ad ? djPick(DJ_TOAD, seed + 'n') : djFill(djPick(DJ_NEXT, seed + 'n'), nx);
+  djSay(djFill(djPick(DJ_OUTRO, seed), tr) + banter + ' ' + next);
+}
+function setDj(v) { radio.dj = !!v; localStorage.setItem('koira:dj', v ? '1' : '0'); if (!v && 'speechSynthesis' in window) { speechSynthesis.cancel(); radio.duck = false; radioVol(); } }
 // 📻-nappi avaa radiovalikon: soiva kappale, mykistys, äänenvoimakkuus ja (vetäjälle) seuraava / päälle-pois
 function showRadioPop(btn) {
   let m = document.getElementById('radioPop'); if (m) { m.remove(); return; }
@@ -2633,13 +2721,15 @@ function showRadioPop(btn) {
   m = document.createElement('div'); m.id = 'radioPop'; m.className = 'reactpop radiopop';
   const draw = () => {
     const R2 = data && data.room, rd2 = R2 && R2.radio;
-    m.innerHTML = `<div class="rtitle">📻 Radio</div>
+    m.innerHTML = `<div class="rtitle">📻 DogFM</div>
       <div class="rnow" id="radioNow"></div>
       ${R2 && R2.host ? `<button data-r="skip" class="rbig">⏭ Seuraava kappale</button>` : ''}
       <button data-r="mute">${radio.want ? '🔇 Mykistä itseltäni' : '🔊 Kuuntele'}</button>
+      <button data-r="dj">${radio.dj ? '🎙️ Juontaja: päällä' : '🎙️ Juontaja: pois'}</button>
+      ${djVoice() ? '' : '<div class="muted small" style="text-align:center">Laitteessa ei ole suomenkielistä puheääntä, joten juontaja on hiljaa.</div>'}
       <label class="rvol">🔉 <input type="range" min="0" max="1" step="0.05" value="${radio.vol}"> 🔊</label>
       ${R2 && R2.host ? `<button data-r="room">${rd2 && rd2.on ? '⏹ Radio pois kaikilta' : '▶️ Radio päälle kaikille'}</button>` : `<div class="muted small" style="text-align:center">Vetäjä voi vaihtaa kappaletta</div>`}`;
-    m.querySelector('input').oninput = e => { radio.vol = Number(e.target.value); localStorage.setItem('koira:radioVol', String(radio.vol)); if (radio.audio) radio.audio.volume = radio.vol; };
+    m.querySelector('input').oninput = e => { radio.vol = Number(e.target.value); localStorage.setItem('koira:radioVol', String(radio.vol)); radioVol(); };
     paintRadio();
   };
   draw();
@@ -2648,6 +2738,7 @@ function showRadioPop(btn) {
     const k = b.dataset.r, rd2 = data && data.room && data.room.radio;
     if (k === 'skip') api('radio', { skip: true }).then(() => setTimeout(draw, 300));
     else if (k === 'room') api('radio', { on: !(rd2 && rd2.on) }).then(() => setTimeout(draw, 300));
+    else if (k === 'dj') { setDj(!radio.dj); draw(); }
     else { setRadioWant(!radio.want); draw(); }
   };
   document.body.appendChild(m); paintRadio();
