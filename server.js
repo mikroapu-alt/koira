@@ -40,6 +40,8 @@ function radioPos(rd, now = Date.now()) { // { k: indeksi order-listassa, off: s
   for (let k = 0; k < rd.order.length; k++) { const d = RADIO.tracks[rd.order[k]].dur; if (t < d) return { k, off: t, left: d - t }; t -= d; }
   return { k: 0, off: 0, left: RADIO.tracks[rd.order[0]].dur };
 }
+// DogFM-sivu (/dogfm): yksi yhteinen kanava kaikille, sama järjestys kaikilla kuulijoilla
+const DOGFM = { start: Date.now(), order: radioOrder() };
 // Erikoisemotet pöytään: vain näillä tunnuksilla (kirjautuneena)
 const VIP_ACCOUNTS = ['toveri'];
 const THROWS = ['poop', 'cake', 'rose', 'heart']; // pelaajalta toiselle (kaikille)
@@ -704,6 +706,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return serveFile(req, res, INDEX, 'text/html; charset=utf-8', 'no-cache');
     }
+    if (req.method === 'GET' && (url.pathname === '/dogfm' || url.pathname === '/dogfm/' || url.pathname === '/dogfm.html')) {
+      return serveFile(req, res, path.join(PUBLIC, 'dogfm.html'), 'text/html; charset=utf-8', 'no-cache');
+    }
     if (req.method === 'GET' && !url.pathname.startsWith('/api')) {
       const file = path.normalize(path.join(PUBLIC, decodeURIComponent(url.pathname)));
       const type = MIME[path.extname(file).toLowerCase()];
@@ -713,6 +718,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, rooms: rooms.size });
     if (req.method === 'GET' && url.pathname === '/api/radio') return json(res, 200, RADIO);
+    if (req.method === 'GET' && url.pathname === '/api/dogfm') return json(res, 200, { base: RADIO.base, tracks: RADIO.tracks, start: DOGFM.start, order: DOGFM.order, now: Date.now() });
     if (req.method === 'GET' && url.pathname === '/api/rooms') {
       // Julkinen lista huoneista, joissa on joku paikalla
       const list = [...rooms.values()].filter(r => r.clients.size > 0 && r.seats.some(s => !s.origBot)).map(r => {
