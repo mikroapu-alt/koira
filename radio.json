@@ -2,197 +2,236 @@
  {
   "file": "en-nosta.mp3",
   "title": "En Nosta",
-  "dur": 75.65
+  "dur": 75.65,
+  "artist": "Nostovapaat Veljekset"
  },
  {
   "file": "hoyrywa-lja.mp3",
   "title": "Höyryävä läjä",
-  "dur": 115.8
+  "dur": 115.8,
+  "artist": "Läjä ja Höyry"
  },
  {
   "file": "illan-koira.mp3",
   "title": "Illan Koira",
-  "dur": 107.99
+  "dur": 107.99,
+  "artist": "Illan Viimeiset"
  },
  {
   "file": "koira-juoksee.mp3",
   "title": "Koira Juoksee",
-  "dur": 102.03
+  "dur": 102.03,
+  "artist": "DJ Hihna"
  },
  {
   "file": "karkikahinot.mp3",
   "title": "Kärkikahinot",
-  "dur": 217.23
+  "dur": 217.23,
+  "artist": "Viulu-Ville ja Kärkikahinat"
  },
  {
   "file": "musta-maija.mp3",
   "title": "Musta Maija",
-  "dur": 147.64
+  "dur": 147.64,
+  "artist": "Maijan Varjot"
  },
  {
   "file": "nostokoira.mp3",
   "title": "Nostokoira",
-  "dur": 123.25
+  "dur": 123.25,
+  "artist": "Kantrikoira Kalevi"
  },
  {
   "file": "pyyntikortti.mp3",
   "title": "Pyyntikortti",
-  "dur": 160.0
+  "dur": 160.0,
+  "artist": "Tango-Tauno"
  },
  {
   "file": "syo-siita.mp3",
   "title": "Syö siitä",
-  "dur": 47.65
+  "dur": 47.65,
+  "artist": "MC Syöjä"
  },
  {
   "file": "hyllybaarin-blues.mp3",
   "title": "Hyllybaarin blues",
-  "dur": 321.07
+  "dur": 321.07,
+  "artist": "Blues-Pentti ja Hyllyt"
  },
  {
   "file": "hyllybaarin-kuninkaat.mp3",
   "title": "Hyllybaarin kuninkaat",
-  "dur": 353.23
+  "dur": 353.23,
+  "artist": "Erkki ja Rekkakuskit"
  },
  {
   "file": "hyvaa-pyyntikorttia.mp3",
   "title": "Hyvää pyyntikorttia",
-  "dur": 193.22
+  "dur": 193.22,
+  "artist": "Valssiveljet"
  },
  {
   "file": "kakkonen-kadessa.mp3",
   "title": "Kakkonen kädessä",
-  "dur": 187.56
+  "dur": 187.56,
+  "artist": "Bossa-Kakkonen"
  },
  {
   "file": "kesayon-koirapeli.mp3",
   "title": "Kesäyön koirapeli",
-  "dur": 148.32
+  "dur": 148.32,
+  "artist": "Kesäkoirat"
  },
  {
   "file": "kiva-peli.mp3",
   "title": "Kiva peli",
-  "dur": 240.02
+  "dur": 240.02,
+  "artist": "Kivat Kaverit"
  },
  {
   "file": "koiran-kanssa-lenkille.mp3",
   "title": "Koiran kanssa lenkille",
-  "dur": 304.03
+  "dur": 304.03,
+  "artist": "Talo Pantiksi"
  },
  {
   "file": "koiran-kosto.mp3",
   "title": "Koiran kosto",
-  "dur": 193.63
+  "dur": 193.63,
+  "artist": "Kostava Kojootti"
  },
  {
   "file": "kortit-tanssii.mp3",
   "title": "Kortit tanssii",
-  "dur": 261.36
+  "dur": 261.36,
+  "artist": "Carlos Kortinen"
  },
  {
   "file": "mahtava-suma.mp3",
   "title": "Mahtava suma",
-  "dur": 116.59
+  "dur": 116.59,
+  "artist": "Jenkka-Jussi"
  },
  {
   "file": "minni-neiti-rakastaa.mp3",
   "title": "Minni-neiti rakastaa",
-  "dur": 177.24
+  "dur": 177.24,
+  "artist": "Minni-neiti"
  },
  {
   "file": "pieni-nostokoira.mp3",
   "title": "Pieni nostokoira",
-  "dur": 190.94
+  "dur": 190.94,
+  "artist": "Päiväkoti Hännänheilutus"
  },
  {
   "file": "riskeeraa.mp3",
   "title": "Riskeeraa",
-  "dur": 146.42
+  "dur": 146.42,
+  "artist": "Rasta-Riku"
  },
  {
   "file": "tulinen-valtti.mp3",
   "title": "Tulinen valtti",
-  "dur": 252.19
+  "dur": 252.19,
+  "artist": "El Valtti"
  },
  {
   "file": "valttien-juhla.mp3",
   "title": "Valttien juhla",
-  "dur": 166.82
+  "dur": 166.82,
+  "artist": "Soul-Sirkka ja Valttikuoro"
  },
  {
   "file": "valttikuume.mp3",
   "title": "Valttikuume",
-  "dur": 156.38
+  "dur": 156.38,
+  "artist": "Disko-Dogi"
  },
  {
   "file": "viimeinen-kortti.mp3",
   "title": "Viimeinen kortti",
-  "dur": 179.64
+  "dur": 179.64,
+  "artist": "Sydänkortit"
  },
  {
   "file": "koirabileet.mp3",
   "title": "Koirabileet",
-  "dur": 202.82
+  "dur": 202.82,
+  "artist": "Bilekoirat"
  },
  {
   "file": "kortti-kalle.mp3",
   "title": "Kortti-Kalle",
-  "dur": 119.66
+  "dur": 119.66,
+  "artist": "Kortti-Kalle ja Rillumarei-pojat"
  },
  {
   "file": "musta-maija2.mp3",
   "title": "Musta Maija (versio 2)",
-  "dur": 227.64
+  "dur": 227.64,
+  "artist": "Maijan Varjot"
  },
  {
   "file": "nosta-nopeesti.mp3",
   "title": "Nosta nopeesti",
-  "dur": 156.02
+  "dur": 156.02,
+  "artist": "Rokki-Raimo"
  },
  {
   "file": "pakan-pohjalla.mp3",
   "title": "Pakan pohjalla",
-  "dur": 208.94
+  "dur": 208.94,
+  "artist": "Iskelmä-Irma"
  },
  {
   "file": "pakka-taskus.mp3",
   "title": "Pakka taskus",
-  "dur": 170.83
+  "dur": 170.83,
+  "artist": "Nuori Pakkanen"
  },
  {
   "file": "poydan-kuningas.mp3",
   "title": "Pöydän kuningas",
-  "dur": 180.43
+  "dur": 180.43,
+  "artist": "Pöytä-Pete"
  },
  {
   "file": "rautalanka-koira.mp3",
   "title": "Rautalanka-koira",
-  "dur": 238.82
+  "dur": 238.82,
+  "artist": "The Hihnat"
  },
  {
   "file": "rookilta-haiseva-koira.mp3",
   "title": "Röökiltä haiseva koira",
-  "dur": 279.24
+  "dur": 279.24,
+  "artist": "Soul-Rekku"
  },
  {
   "file": "hyllybaarin-blues2.mp3",
   "title": "Hyllybaarin blues (syvä versio)",
-  "dur": 347.42
+  "dur": 347.42,
+  "artist": "Blues-Pentti"
  },
  {
   "file": "kuka-jai-koiraksi.mp3",
   "title": "Kuka jäi koiraksi?",
-  "dur": 192.31
+  "dur": 192.31,
+  "artist": "Hau Hau Crew"
  },
  {
   "file": "kuka-jai-koiraksi2.mp3",
   "title": "Kuka jäi koiraksi? (räppiversio)",
-  "dur": 178.82
+  "dur": 178.82,
+  "artist": "Hau Hau Crew ja MC Nostaja"
  },
  {
   "file": "hyllis.mp3",
   "title": "Hyllis",
-  "dur": 299.52
+  "dur": 299.52,
+  "artist": "Pentti ja Hyllyn Haamut"
  },
  {
   "file": "mainos1.mp3",
