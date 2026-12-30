@@ -34,6 +34,12 @@
   .playbtn { width: 84px; height: 84px; border-radius: 50%; border: 0; cursor: pointer; font-size: 34px; color: #2a1405;
     background: linear-gradient(var(--gold2), #e8860e); box-shadow: 0 8px 24px rgba(255,159,28,.35); transition: transform .1s; margin-top: -34px; z-index: 2; }
   .playbtn:active { transform: scale(.94); }
+.ctrls { display: flex; align-items: center; gap: 14px; margin-top: -34px; z-index: 2; padding-left: 64px; }
+  .ctrls .playbtn { margin-top: 0; }
+  .skipbtn { width: 50px; height: 50px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.1); color: var(--ink); font-size: 20px; cursor: pointer; }
+  .skipbtn:active { transform: scale(.94); }
+  .golive { font: inherit; font-size: 14px; color: #fff; background: var(--red); border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .live.own { background: #555; } .live.own i { animation: none; }
   .now { text-align: center; min-height: 64px; }
   .now .kicker { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
   .now .title { font-size: 24px; font-weight: 800; margin-top: 4px; line-height: 1.2; }
@@ -72,12 +78,13 @@
   <header>
     <h1 class="logo"><span>📻</span> DogFM</h1>
     <div class="tag">Koirapelin oma radiokanava – soi ilman peliäkin</div>
-    <div class="live"><i></i> SUORA LÄHETYS</div>
+    <div class="live" id="liveTag"><i></i> <span id="liveTxt">SUORA LÄHETYS</span></div>
   </header>
 
   <section class="card player">
     <div class="disc" id="disc"><div class="label">🐕</div></div>
-    <button class="playbtn" id="play" aria-label="Kuuntele">▶</button>
+    <div class="ctrls"><button class="playbtn" id="play" aria-label="Kuuntele">▶</button><button class="skipbtn" id="skip" aria-label="Seuraava kappale" title="Seuraava kappale (vain sinulle)">⏭</button></div>
+    <button class="golive" id="golive" hidden>📡 Palaa suoraan lähetykseen</button>
     <div class="now">
       <div class="kicker" id="kicker">Paina ▶ kuunnellaksesi</div>
       <div class="title" id="title">DogFM</div>
@@ -106,11 +113,11 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const st = { tracks: null, base: '', start: 0, order: [], skew: 0, playing: false, key: '', vol: Number(localStorage.getItem('koira:radioVol') || 0.6), dj: localStorage.getItem('koira:dj') !== '0', duck: false, djKeys: {} };
+const st = { tracks: null, base: '', start: 0, order: [], skew: 0, offset: 0, playing: false, key: '', vol: Number(localStorage.getItem('koira:radioVol') || 0.6), dj: localStorage.getItem('koira:dj') !== '0', duck: false, djKeys: {} };
 const audio = new Audio(); audio.preload = 'auto';
 audio.onended = () => setTimeout(sync, 150);
 audio.onerror = () => { if (st.playing) setTimeout(sync, 2000); };
-const now = () => Date.now() + st.skew;
+const now = () => Date.now() + st.skew + st.offset;
 const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 async function load() {
@@ -158,6 +165,7 @@ function paint(p) {
   $('prog').style.width = (100 * p.off / tr.dur) + '%';
   $('tNow').textContent = fmt(p.off); $('tDur').textContent = fmt(tr.dur);
   $('play').textContent = st.playing ? '⏸' : '▶';
+  const own = st.offset !== 0; $('golive').hidden = !own; $('liveTag').classList.toggle('own', own); $('liveTxt').textContent = own ? 'OMA KUUNTELU' : 'SUORA LÄHETYS';
   $('disc').classList.toggle('spin', st.playing); $('eq').classList.toggle('on', st.playing);
   let html = '', shown = 0;
   for (let i = 1; shown < 5 && i < st.order.length; i++) {
@@ -174,6 +182,7 @@ function media(tr) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: tr.ad ? 'Mainostauko' : tr.title, artist: tr.ad ? 'DogFM' : (tr.artist || 'DogFM'), album: 'DogFM – koiraradio' });
     navigator.mediaSession.setActionHandler('pause', () => toggle(false));
     navigator.mediaSession.setActionHandler('play', () => toggle(true));
+    navigator.mediaSession.setActionHandler('nexttrack', skip);
   } catch (e) {}
 }
 function toggle(v) {
@@ -182,6 +191,15 @@ function toggle(v) {
   else { audio.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); st.duck = false; paint(); }
 }
 $('play').onclick = () => toggle();
+function skip() {
+  if (!st.tracks) return;
+  const p = pos(), tr = trackAt(p.k);
+  st.offset += (tr.dur - p.off + 0.2) * 1000; // hyppää tämän kappaleen loppuun
+  if ('speechSynthesis' in window) speechSynthesis.cancel(); st.duck = false;
+  if (!st.playing) toggle(true); else { st.key = ''; sync(); }
+}
+$('skip').onclick = skip;
+$('golive').onclick = () => { st.offset = 0; if ('speechSynthesis' in window) speechSynthesis.cancel(); st.duck = false; st.key = ''; sync(); };
 $('vol').value = st.vol;
 $('vol').oninput = e => { st.vol = Number(e.target.value); localStorage.setItem('koira:radioVol', String(st.vol)); applyVol(); };
 
