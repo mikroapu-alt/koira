@@ -288,6 +288,30 @@
   "dur": 212.95
  },
  {
+  "file": "hullu-hauva.mp3",
+  "title": "Hullu Hauva",
+  "artist": "Hullu Hauva ja Mopo-orkesteri",
+  "dur": 128.04
+ },
+ {
+  "file": "hullu-hauva2.mp3",
+  "title": "Hullu Hauva (kierrokset kaakkoon)",
+  "artist": "Hullu Hauva ja Mopo-orkesteri",
+  "dur": 171.0
+ },
+ {
+  "file": "koiranpentu.mp3",
+  "title": "Koiranpentu-shalala",
+  "artist": "Shalala-veljekset",
+  "dur": 183.24
+ },
+ {
+  "file": "murheellisten-vikakoodien-maa.mp3",
+  "title": "Murheellisten vikakoodien maa",
+  "artist": "Error 404 ja Murheelliset",
+  "dur": 270.02
+ },
+ {
   "file": "mainos1.mp3",
   "title": "📢 Mainostauko",
   "dur": 78.84,
