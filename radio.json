@@ -234,6 +234,60 @@
   "artist": "Pentti ja Hyllyn Haamut"
  },
  {
+  "file": "kohti-auringonlaskua.mp3",
+  "title": "Kohti auringonlaskua",
+  "artist": "Kasetti-Kai ja Palmut",
+  "dur": 348.55
+ },
+ {
+  "file": "koira-kallen-kylapelit.mp3",
+  "title": "Koira-Kallen kyläpelit",
+  "artist": "Banjo-Bertta ja Kyläpojat",
+  "dur": 193.39
+ },
+ {
+  "file": "koirakantrin-mies.mp3",
+  "title": "Koirakantrin mies",
+  "artist": "Saapas-Sakari",
+  "dur": 272.83
+ },
+ {
+  "file": "koiran-abc.mp3",
+  "title": "Koiran ABC",
+  "artist": "Humppa-Hessu ja Sääntöorkesteri",
+  "dur": 221.78
+ },
+ {
+  "file": "koiran-saannot.mp3",
+  "title": "Koiran säännöt",
+  "artist": "Tango-Tauno ja Viulu-Veera",
+  "dur": 376.22
+ },
+ {
+  "file": "neonkoira.mp3",
+  "title": "Neonkoira",
+  "artist": "Syntikka-Seppo",
+  "dur": 304.03
+ },
+ {
+  "file": "pohjalla-pakan.mp3",
+  "title": "Pohjalla pakan",
+  "artist": "Märkä Sukka",
+  "dur": 277.22
+ },
+ {
+  "file": "valkearockissa-koira.mp3",
+  "title": "Valkearockissa koira",
+  "artist": "Tossun Alla -duo",
+  "dur": 321.55
+ },
+ {
+  "file": "valtti-damore.mp3",
+  "title": "Valtti d'amore",
+  "artist": "Giovanni Valttinen",
+  "dur": 212.95
+ },
+ {
   "file": "mainos1.mp3",
   "title": "📢 Mainostauko",
   "dur": 78.84,
