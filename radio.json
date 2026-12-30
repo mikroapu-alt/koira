@@ -130,6 +130,51 @@
   "dur": 179.64
  },
  {
+  "file": "koirabileet.mp3",
+  "title": "Koirabileet",
+  "dur": 202.82
+ },
+ {
+  "file": "kortti-kalle.mp3",
+  "title": "Kortti-Kalle",
+  "dur": 119.66
+ },
+ {
+  "file": "musta-maija2.mp3",
+  "title": "Musta Maija (versio 2)",
+  "dur": 227.64
+ },
+ {
+  "file": "nosta-nopeesti.mp3",
+  "title": "Nosta nopeesti",
+  "dur": 156.02
+ },
+ {
+  "file": "pakan-pohjalla.mp3",
+  "title": "Pakan pohjalla",
+  "dur": 208.94
+ },
+ {
+  "file": "pakka-taskus.mp3",
+  "title": "Pakka taskus",
+  "dur": 170.83
+ },
+ {
+  "file": "poydan-kuningas.mp3",
+  "title": "Pöydän kuningas",
+  "dur": 180.43
+ },
+ {
+  "file": "rautalanka-koira.mp3",
+  "title": "Rautalanka-koira",
+  "dur": 238.82
+ },
+ {
+  "file": "rookilta-haiseva-koira.mp3",
+  "title": "Röökiltä haiseva koira",
+  "dur": 279.24
+ },
+ {
   "file": "mainos1.mp3",
   "title": "📢 Mainostauko",
   "dur": 78.84,
