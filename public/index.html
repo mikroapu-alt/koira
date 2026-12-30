@@ -505,6 +505,7 @@
   .gamepick button:disabled:not(.on) { opacity: .5; }
   .gamepick .gp-ico { font-size: 30px; line-height: 1.1; }
   .gamepick b { font-size: 18px; }
+  .dogfmlink { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 6px 12px; font-size: 14px; }
   .playedcount { text-align: center; font-size: 16px; margin: 10px 0 2px; color: var(--ink); }
   .playedcount b { color: var(--gold2); font-size: 1.15em; }
   .playedcount .muted { font-size: 14px; }
@@ -1026,7 +1027,7 @@ function renderHome() {
         <button id="join" class="ghost">Liity</button></div>
       <div id="roomList" class="roomlist" hidden></div>
       <div id="playedCount" class="playedcount" hidden></div>
-      <div class="row" style="justify-content:center"><button id="rulesBtn" class="ghost small">📖 Säännöt</button><button id="statsBtn" class="ghost small">📊 Tilastot</button></div>
+      <div class="row" style="justify-content:center"><button id="rulesBtn" class="ghost small">📖 Säännöt</button><button id="statsBtn" class="ghost small">📊 Tilastot</button><a href="/dogfm" target="_blank" rel="noopener" class="ghost small dogfmlink">📻 DogFM</a></div>
     </div></div>`;
   const getName = () => {
     if (auth) return auth.name;

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DogFM 📻 – koiraradio</title>
+<meta name="description" content="DogFM – koirapelin oma radiokanava. Kuuntele koirabiisejä, mainoksia ja DJ Hännänheilutusta ilman peliä.">
+<meta name="theme-color" content="#1b1410">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📻</text></svg>">
+<style>
+  :root { --ink: #fff4e6; --muted: #dcc3a6; --gold: #ff9f1c; --gold2: #ffc23d; --red: #d42a2a; --bg: #1b1410; --card: rgba(255,255,255,.06); --line: rgba(255,255,255,.12); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+    background: radial-gradient(1200px 600px at 50% -10%, #5a2a0e 0%, transparent 60%), radial-gradient(900px 500px at 100% 110%, #3a1530 0%, transparent 60%), var(--bg);
+    display: flex; justify-content: center; padding: env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom)); }
+  .wrap { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 14px; padding-top: 18px; }
+  header { text-align: center; }
+  .logo { font-size: 46px; font-weight: 900; letter-spacing: 1px; line-height: 1; margin: 0;
+    background: linear-gradient(180deg, var(--gold2), var(--gold) 60%, #e8600e); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 30px rgba(255,159,28,.25); }
+  .logo span { -webkit-text-fill-color: initial; }
+  .tag { color: var(--muted); font-size: 15px; margin-top: 6px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #fff; background: var(--red); border-radius: 999px; padding: 3px 10px; margin-top: 10px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .player { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .disc { width: 190px; height: 190px; border-radius: 50%; position: relative; display: grid; place-items: center;
+    background: repeating-radial-gradient(circle at 50% 50%, #111 0 2px, #1d1d1d 2px 4px); box-shadow: 0 10px 40px rgba(0,0,0,.6), inset 0 0 0 6px #000; }
+  .disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, transparent 0 20%, rgba(255,255,255,.08) 25%, transparent 30% 70%, rgba(255,255,255,.06) 75%, transparent 80%); }
+  .disc.spin { animation: spin 3.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .label { width: 78px; height: 78px; border-radius: 50%; background: radial-gradient(circle, var(--gold2), var(--gold) 70%, #c45a0a); display: grid; place-items: center; font-size: 36px; z-index: 1; box-shadow: 0 0 0 3px #000; }
+  .playbtn { width: 84px; height: 84px; border-radius: 50%; border: 0; cursor: pointer; font-size: 34px; color: #2a1405;
+    background: linear-gradient(var(--gold2), #e8860e); box-shadow: 0 8px 24px rgba(255,159,28,.35); transition: transform .1s; margin-top: -34px; z-index: 2; }
+  .playbtn:active { transform: scale(.94); }
+  .now { text-align: center; min-height: 64px; }
+  .now .kicker { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .now .title { font-size: 24px; font-weight: 800; margin-top: 4px; line-height: 1.2; }
+  .now .artist { font-size: 17px; color: var(--gold2); margin-top: 2px; }
+  .bar { width: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold2)); }
+  .times { width: 100%; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -8px; font-variant-numeric: tabular-nums; }
+  .eq { display: flex; gap: 3px; align-items: flex-end; height: 18px; }
+  .eq b { width: 4px; background: var(--gold2); border-radius: 2px; height: 4px; }
+  .eq.on b { animation: eq .9s ease-in-out infinite; }
+  .eq b:nth-child(2) { animation-delay: .2s !important; } .eq b:nth-child(3) { animation-delay: .4s !important; } .eq b:nth-child(4) { animation-delay: .1s !important; }
+  @keyframes eq { 0%,100% { height: 4px; } 50% { height: 18px; } }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .vol { width: 100%; }
+  .vol input { flex: 1; accent-color: var(--gold); }
+  h2 { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+  .next { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .next li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
+  .next li .n { color: var(--muted); font-size: 12px; width: 18px; flex: none; }
+  .next li .t { font-weight: 700; } .next li .a { color: var(--muted); }
+  .next li.ad .t { color: var(--muted); font-weight: 400; font-style: italic; }
+  .opts { display: flex; flex-direction: column; gap: 10px; }
+  .opts label { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .opts input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--gold); }
+  select, button.small { font: inherit; font-size: 14px; color: var(--ink); background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
+  select { flex: 1; min-width: 0; }
+  button.small { cursor: pointer; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .back { text-align: center; }
+  .back a { color: var(--gold2); text-decoration: none; font-weight: 700; font-size: 16px; }
+  .err { color: #ffb4a0; text-align: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="logo"><span>📻</span> DogFM</h1>
+    <div class="tag">Koirapelin oma radiokanava – soi ilman peliäkin</div>
+    <div class="live"><i></i> SUORA LÄHETYS</div>
+  </header>
+
+  <section class="card player">
+    <div class="disc" id="disc"><div class="label">🐕</div></div>
+    <button class="playbtn" id="play" aria-label="Kuuntele">▶</button>
+    <div class="now">
+      <div class="kicker" id="kicker">Paina ▶ kuunnellaksesi</div>
+      <div class="title" id="title">DogFM</div>
+      <div class="artist" id="artist">DJ Hännänheilutus</div>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="times"><span id="tNow">0:00</span><span class="eq" id="eq"><b></b><b></b><b></b><b></b></span><span id="tDur">0:00</span></div>
+    <div class="row vol">🔉 <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Äänenvoimakkuus"> 🔊</div>
+    <div class="err" id="err" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Seuraavaksi</h2>
+    <ul class="next" id="next"></ul>
+  </section>
+
+  <section class="card opts">
+    <h2>Asetukset</h2>
+    <label><input type="checkbox" id="dj"> DJ Hännänheilutus juontaa 🎙️</label>
+    <div class="row" id="voiceRow"></div>
+    <div class="muted">Juontaja käyttää laitteen omaa puheääntä. Luonnollisimmat suomenkieliset äänet löytyvät esim. Edge-selaimesta ja Android-puhelimista.</div>
+  </section>
+
+  <div class="back"><a href="/">🐕 Pelaa Koiraa tai Mustaa Maijaa →</a></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const st = { tracks: null, base: '', start: 0, order: [], skew: 0, playing: false, key: '', vol: Number(localStorage.getItem('koira:radioVol') || 0.6), dj: localStorage.getItem('koira:dj') !== '0', duck: false, djKeys: {} };
+const audio = new Audio(); audio.preload = 'auto';
+audio.onended = () => setTimeout(sync, 150);
+audio.onerror = () => { if (st.playing) setTimeout(sync, 2000); };
+const now = () => Date.now() + st.skew;
+const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+async function load() {
+  try {
+    const j = await (await fetch('/api/dogfm', { cache: 'no-store' })).json();
+    Object.assign(st, { tracks: j.tracks, base: j.base, start: j.start, order: j.order, skew: j.now - Date.now() });
+    $('err').hidden = true; paint();
+  } catch (e) { $('err').textContent = 'DogFM ei vastaa juuri nyt. Palvelin voi olla heräämässä – kokeile hetken päästä.'; $('err').hidden = false; setTimeout(load, 5000); }
+}
+function pos() {
+  const tr = st.tracks, total = st.order.reduce((a, i) => a + tr[i].dur, 0);
+  let t = ((now() - st.start) / 1000) % total; if (t < 0) t += total;
+  for (let k = 0; k < st.order.length; k++) { const d = tr[st.order[k]].dur; if (t < d) return { k, off: t }; t -= d; }
+  return { k: 0, off: 0 };
+}
+const trackAt = k => st.tracks[st.order[(k + st.order.length) % st.order.length]];
+function applyVol() { audio.volume = Math.max(0, Math.min(1, st.vol * (st.duck ? 0.3 : 1))); }
+
+function sync() {
+  if (!st.tracks) return;
+  const p = pos(), tr = trackAt(p.k);
+  if (!st.playing) { paint(p); return; }
+  applyVol();
+  const key = st.start + ':' + p.k + ':' + tr.file;
+  if (st.key !== key) {
+    st.key = key;
+    audio.src = st.base + encodeURIComponent(tr.file);
+    audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = pos().off; } catch (e) {} audio.play().catch(() => {}); }, { once: true });
+    audio.load();
+    if (!tr.ad && p.off < 6) djIntro(p.k);
+    media(tr);
+  } else {
+    if (audio.readyState >= 1 && Math.abs(audio.currentTime - p.off) > 4 && p.off < tr.dur - 2) { try { audio.currentTime = p.off; } catch (e) {} }
+    if (audio.paused && audio.readyState >= 1) audio.play().catch(() => {});
+    if (!tr.ad && tr.dur - p.off < 14 && tr.dur - p.off > 3) djOutro(p.k);
+  }
+  paint(p);
+}
+function paint(p) {
+  if (!st.tracks) return;
+  p = p || pos(); const tr = trackAt(p.k);
+  $('kicker').textContent = st.playing ? (tr.ad ? 'Mainostauko' : 'Nyt soi') : 'Paina ▶ kuunnellaksesi';
+  $('title').textContent = tr.ad ? '📢 Mainostauko' : tr.title;
+  $('artist').textContent = tr.ad ? 'DogFM:n yhteistyökumppanit' : (tr.artist || '');
+  $('prog').style.width = (100 * p.off / tr.dur) + '%';
+  $('tNow').textContent = fmt(p.off); $('tDur').textContent = fmt(tr.dur);
+  $('play').textContent = st.playing ? '⏸' : '▶';
+  $('disc').classList.toggle('spin', st.playing); $('eq').classList.toggle('on', st.playing);
+  let html = '', shown = 0;
+  for (let i = 1; shown < 5 && i < st.order.length; i++) {
+    const t = trackAt(p.k + i);
+    html += t.ad ? `<li class="ad"><span class="n">${i}</span><span class="t">📢 Mainostauko</span></li>` : `<li><span class="n">${i}</span><span><span class="t">${esc(t.title)}</span> <span class="a">– ${esc(t.artist || '')}</span></span></li>`;
+    shown++;
+  }
+  $('next').innerHTML = html;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function media(tr) {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: tr.ad ? 'Mainostauko' : tr.title, artist: tr.ad ? 'DogFM' : (tr.artist || 'DogFM'), album: 'DogFM – koiraradio' });
+    navigator.mediaSession.setActionHandler('pause', () => toggle(false));
+    navigator.mediaSession.setActionHandler('play', () => toggle(true));
+  } catch (e) {}
+}
+function toggle(v) {
+  st.playing = v === undefined ? !st.playing : v;
+  if (st.playing) { st.key = ''; sync(); }
+  else { audio.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); st.duck = false; paint(); }
+}
+$('play').onclick = () => toggle();
+$('vol').value = st.vol;
+$('vol').oninput = e => { st.vol = Number(e.target.value); localStorage.setItem('koira:radioVol', String(st.vol)); applyVol(); };
+
+// ---------------------------------------------------------------- DJ Hännänheilutus (sama juontaja kuin pelissä)
+function djVoices() { return 'speechSynthesis' in window ? speechSynthesis.getVoices().filter(v => /^fi/i.test(v.lang)) : []; }
+function djVoice() {
+  const vs = djVoices(); if (!vs.length) return null;
+  const want = localStorage.getItem('koira:djVoice');
+  return vs.find(v => v.name === want) || vs.find(v => /natural|neural|online/i.test(v.name)) || vs.find(v => /google/i.test(v.name)) || vs.find(v => !/heidi/i.test(v.name)) || vs[0];
+}
+function djHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const DJ_INTRO = [
+  'Seuraavaksi {a}: {t}!', 'Tässä tulee {a}: {t}.', 'DogFM soittaa: {a}, {t}.', 'Kappale {t}, esittäjänä {a}. Olkaa hyvä.',
+  'Ja sitten {a}! Biisi nimeltä {t}.', 'Nostetaan tunnelmaa: {a}, {t}.', 'Pyynnöstä, tai ei kenenkään pyynnöstä: {a}, {t}.',
+  'Seuraava kappale on omistettu kaikille, jotka nostivat tänään liikaa. {a}: {t}.', 'Tämä on minun lempparini. Valehtelen. {a}, {t}.',
+  'Kuulijatoive Kouvolasta: {a}, {t}.', 'Volyymia kaakkoon: {a} ja kappale {t}!', 'Suoraan listan kärjestä, jota ei ole olemassa: {a}, {t}.',
+  'Tässä kappaleessa on jotain. En tiedä mitä. {a}: {t}.', 'Sitten vähän {a}. Kappale {t}.', 'Studio pyytää hiljaisuutta. Tai siis ei. {a}: {t}!',
+  'Taas uusi biisi. {t}. {a}. Mennään.', 'Kuunnellaan, kun {a} esittää kappaleen {t}.', 'Seuraavana vuorossa {a}, ja ei, tämä ei ole sota. {t}.',
+  'Tämä biisi löytyi pakan pohjalta. {a}: {t}.', 'Ja koska kukaan ei estänyt: {a}, {t}.',
+];
+const DJ_OUTRO = ['Se oli {a}: {t}.', 'Siinä kuultiin {a}: {t}.', 'Kaunista. {a}, {t}.', '{t}. {a}. Mitä sanoa. Ei mitään.',
+  'Ja siinä se oli: {t}. Taputan yksin studiossa.', 'Huh. {a}. Tarvitsen hetken.', 'Se oli {t}, ja minä itkin vähän. Ei kerrota kenellekään.',
+  'Hieno esitys, {a}. Melkein yhtä hyvä kuin minun juontoni.', 'Siinä oli {a}. Kappale {t}. Kuulitte sen täällä ensin. Tai ehkä ette.',
+  '{t} päättyi. Kuten kaikki hyvä. Ja huonokin.', 'Kiitos, {a}. Lähetämme laskun myöhemmin.', 'Tuo oli {t}. Koira studiossa heilutti häntää, joten se oli hyvä.'];
+const DJ_NEXT = ['Seuraavaksi {a}: {t}.', 'Ja heti perään {a}, {t}.', 'Mutta nyt: {a}, {t}!', 'Ja seuraavaksi vuorossa {a}. Kappale {t}.',
+  'Pysykää kanavalla, sillä tulossa on {a}: {t}.', 'Älkää menkö minnekään. {a} ja {t} tulevat nyt.', 'Sitten jotain ihan muuta: {a}, {t}.',
+  'Seuraava biisi on {t}. Esittäjä {a}. Valmistautukaa henkisesti.', 'Ja nyt, ilman sen kummempia: {a}, {t}.', 'Tilalle saadaan {a}: {t}.'];
+const DJ_TOAD = ['Ja nyt pieni mainoskatko. Älkää menkö mihinkään.', 'Mainoksia. Pysykää kanavalla, tai älkää, ihan sama.', 'Seuraavaksi viesti sponsoreiltamme. Meillä on niitä!',
+  'Mainostauko. Käykää vaikka vessassa. Tai sekoittakaa pakka.', 'Ja nyt rahat, joilla tämä radio pyörii. Mainoksia, olkaa hyvä.', 'Pieni tauko. Mainostajat haluavat sanoa jotain tärkeää.'];
+const DJ_BANTER = [
+  'Täällä DogFM. Kello on {klo}. Jollakin on varmasti valtti.', 'Sääennuste: pöydällä pilvistä, paikoin kakkosia.',
+  'Kuulijan terveiset: Rauno haluaa kertoa, että sukat seisovat taas nurkassa.', 'Muistakaa juoda vettä. Tai jotain. En ole lääkäri.',
+  'Studiossa haisee vähän koiralta. Ei se mitään, niin aina.', 'Liikennetiedote: hyllybaarin edessä ruuhkaa. Koira odottaa ovella.',
+  'Juontajan vinkki: jos et voi lyödä, nosta. Toimii elämässäkin.', 'Minulla on kuulokkeet väärin päin. Kukaan ei huomannut. Jatketaan.',
+  'Kuulijakilpailu: arvaa, montako korttia minulla on kädessä. Oikea vastaus: ei yhtään. Olen radiossa.', 'Studion koira söi juuri käsikirjoituksen. Improvisoidaan.',
+  'Tiesitkö, että ässä on isompi kuin kakkonen? Nyt tiedät. Ole hyvä.', 'Pieni hiljainen hetki niille, jotka jäivät viime pelissä koiraksi. ... No niin, riittää.',
+  'Tämän juonnon on sponsoroinut... ei kukaan. Kukaan ei halunnut.', 'Terveisiä mummolle! Mummo ei kuuntele, mutta silti.',
+  'Uutisia: paikallinen mies nosti koko pakan. Hän voi hyvin olosuhteisiin nähden.', 'Yritin keittää kahvia, mutta keitin vahingossa korttipakan. Maistuu valtilta.',
+  'Joku soitti studioon ja kysyi, onko pata valttia. En tiedä. Lopeta soittelu.', 'Muistutus: Musta Maija ei ole oikea ihminen. Älkää soittako hänelle.',
+  'Sää huomiseksi: aamulla koiralenkki, illalla koirapeli, yöllä katumus.', 'Olen DJ Hännänheilutus ja teen tätä ilmaiseksi. Sen kyllä kuulee.',
+  'Kuulijat kysyvät, miksi puhun niin paljon. Hyvä kysymys. Seuraava biisi.', 'Jos kuulet tämän, olet radion ääressä. Tai sitten et, ja tämä on aika outoa.',
+  'Pikainen kysely: kuka on paras korttipelaaja? Minä. Kysely suljettu.', 'Studioon tuotiin pullaa. Se ei ollut minulle. Söin sen silti.',
+  'DogFM. Ainoa radiokanava, jota koirakin kuuntelee. Vähän vastahakoisesti.', 'Jos joku näki punaisen villasukan, se on minun. Palkkiota ei ole.',
+  'Hyvää pyyntikorttia kaikille kuulijoille. Paitsi sinulle. Tiedät kyllä miksi.', 'Kello on {klo}. Se tarkoittaa, että on ihan hyvä hetki nostaa.',
+  'Tänään on {pv}. Tilastojen mukaan {pv}isin jäädään useimmin koiraksi. Keksin tuon juuri.', 'Pomoni sanoi, että saan puhua vain kymmenen sekuntia. Pomoni ei ole täällä nyt.',
+  'Muistakaa tuulettaa. Erityisesti jos pelaatte Raunon kanssa.', 'Kalastusuutisia: ei saalista. Kuten minullakaan viime pelissä.',
+  'Lähetimme toimittajan selvittämään, miksi valtti ei koskaan tule. Hän ei palannut.', 'Studion mikrofoni haisee kahville ja epätoivolle. Eli normaali päivä.',
+  'Horoskooppi: oinas, nosta varovasti. Härkä, lyö rohkeasti. Kaikki muut: jäätte koiraksi.', 'Ostin eilen uuden pakan. Siinä oli samat kortit. Huijaus.',
+  'Tämä on DogFM. Jos et pidä musiikista, vika on sinun korvissasi.', 'Kiitos kaikille, jotka kuuntelevat. Molemmille.',
+  'Terveisiä Pentille hyllybaariin. Pentti, emäntäsi soitti. Hän tietää.', 'Pieni muistutus: korttien pureskelu on kielletty. Tämä koskee myös koiria.',
+  'Studioon tuli juuri faksi. En tiedä, miten faksi toimii, joten luen sen myöhemmin.', 'Haluaisin kiittää äitiäni. Hän sanoi, ettei minusta tule mitään. Ja tässä sitä ollaan, juontamassa koiraradiota.',
+  'Tutkimuksen mukaan kolme neljästä koirasta pitää DogFM:stä. Neljäs on kissa.', 'Jos joku pelaa nyt kakkosella, lopeta. Tiedän, että sinä siellä.',
+  'Kuulijakysymys: voiko valttia lyödä valtilla? Voi, jos se on isompi. Seuraava kysymys: miksi elämä? Ei tietoa.', 'Viime yönä näin unta, että olin pakan alin kortti. Olin valtti. Heräsin onnellisena.',
+  'Kahvinkeitin hajosi. Juontaja siirtyy energiajuomaan. Olkaa varovaisia.', 'Rauhallinen hetki. Hengitä sisään. Hengitä ulos. Ja nosta.',
+  'Tuottajani elehtii minulle lasin takana. En tiedä, mitä hän tarkoittaa, joten vilkutan takaisin.', 'Tärkeä tiedote: joku jätti studion eteen auton valot päälle. Se olin minä.',
+  'Muistakaa, että pelin häviäminen ei tee teistä huonoja ihmisiä. Se tekee teistä koiria.', 'Kello on {klo}. Jos olet töissä, älä kerro pomolle, että kuuntelet tätä.',
+  'Juontajan päiväkirja, merkintä sata: tänään puhuin taas itsekseni. Kuulijat olivat paikalla.', 'Jos sinulla on hyvä käsi, älä kerro sitä kenellekään. Paitsi minulle. Soita studioon.',
+  'Testasin juuri, kuinka monta korttia mahtuu suuhun. Vastaus on seitsemän. Älkää kokeilko kotona.', 'Nyt ruokavinkki: makkara. Siinä se. Ruokavinkki loppui.',
+  'Kuulin, että joku pelaa tätä peliä tyynymäen päällä. Arvostan.', 'Terveisiä kaikille nostokoirille. Te olette sankareita. Hiljaisia, köyhiä sankareita.',
+  'Huomenna studiossa vieraana kuuluisa kakkonen. Se ei sano mitään, mutta se on paikalla.', 'Tiedotamme: hyllybaarissa on tarjous. Kaksi peliä yhden hinnalla. Talo menee silti.',
+  'Jos koirasi haisee hyllybaarilta, se ei ole koiran vika.', 'Tänään on {pv}, ja se tarkoittaa yhtä asiaa: huomenna on joku muu päivä.',
+  'Kuuntelija kysyi, onko minulla oikea työ. Tämä on oikea työ. Kerro se myös äidilleni.', 'Tilannekatsaus: musiikki soi, juontaja puhuu, koira nukkuu. Kaikki hyvin.',
+  'Studion lattialta löytyi ruutuässä. Jos se on sinun, se on nyt minun.', 'Tiesitkö, että sana valtti tulee... en tiedä mistä. Kuulostaa kuitenkin hienolta.',
+  'Joku kysyi, miksi kanavan nimi on DogFM. Koska CatFM oli jo varattu. Ei ollut. Mutta silti.', 'Pieni vinkki: jos naurat ääneen yksin, sano että kuuntelet radiota. Se on täysin uskottavaa.',
+  'Tervetuloa myös kaikille, jotka kuuntelevat DogFM:ää ilman peliä. Te olette rohkeita.', 'Jos kuuntelet tätä töissä, laita kuulokkeet. Tai älä. Ehkä pomosikin tarvitsee tätä.',
+];
+const DJ_PV = ['sunnuntai', 'maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai'];
+function djFill(tpl, tr) { const d = new Date(); return tpl.replace('{a}', tr ? (tr.artist || 'tuntematon artisti') : '').replace('{t}', tr ? tr.title : '').replace('{klo}', d.getHours() + ' ' + String(d.getMinutes()).padStart(2, '0')).split('{pv}').join(DJ_PV[d.getDay()]); }
+function djGcd(a, b) { return b ? djGcd(b, a % b) : a; }
+function djCycle(arr, n, tag) { const L = arr.length, s0 = djHash(st.start + tag) % L; let step = 1 + djHash(st.start + tag + 's') % (L - 1); while (djGcd(step, L) !== 1) step++; return arr[(s0 + n * step) % L]; }
+function djSongNo(k) { let n = 0; for (let i = 0; i <= k; i++) if (!st.tracks[st.order[i]].ad) n++; return n; }
+function djLoop() { const tot = st.order.reduce((a, i) => a + st.tracks[i].dur, 0); return Math.floor(Math.max(0, (now() - st.start) / 1000) / tot); }
+function djMode(k) { return djHash(st.start + ':m:' + k) % 4 === 0 ? 'outro' : 'intro'; }
+function djSay(text, force) {
+  if (!force && (!st.dj || !st.playing)) return; if (!text) return;
+  const v = djVoice(); if (!v) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.05; u.pitch = 1;
+    u.volume = Math.max(0.2, Math.min(1, st.vol * 1.6));
+    u.onstart = () => { st.duck = true; applyVol(); };
+    u.onend = u.onerror = () => { st.duck = false; applyVol(); };
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function djIntro(k) {
+  const id = st.start + ':i:' + k; if (st.djKeys[id]) return; st.djKeys[id] = 1;
+  const pk = (k - 1 + st.order.length) % st.order.length;
+  if (!trackAt(pk).ad && djMode(pk) === 'outro') return;
+  if (djMode(k) === 'outro') return;
+  const tr = trackAt(k), no = djSongNo(k), lp = djLoop();
+  const banter = no % 3 === 0 ? djFill(djCycle(DJ_BANTER, no / 3 + lp * 97, 'b'), null) + ' ' : '';
+  djSay(banter + djFill(djCycle(DJ_INTRO, no + lp * 31, 'i'), tr));
+}
+function djOutro(k) {
+  if (djMode(k) !== 'outro') return;
+  const id = st.start + ':o:' + k; if (st.djKeys[id]) return; st.djKeys[id] = 1;
+  const tr = trackAt(k), nx = trackAt(k + 1), no = djSongNo(k), lp = djLoop();
+  const banter = no % 3 === 0 ? ' ' + djFill(djCycle(DJ_BANTER, no / 3 + lp * 97, 'b'), null) : '';
+  const next = nx.ad ? djCycle(DJ_TOAD, no + lp * 7, 'a') : djFill(djCycle(DJ_NEXT, no + lp * 13, 'n'), nx);
+  djSay(djFill(djCycle(DJ_OUTRO, no + lp * 11, 'o'), tr) + banter + ' ' + next);
+}
+function paintVoices() {
+  const vs = djVoices(), row = $('voiceRow');
+  if (!vs.length) { row.innerHTML = '<span class="muted">Tässä laitteessa ei ole suomenkielistä puheääntä, joten juontaja on hiljaa.</span>'; return; }
+  const cur = djVoice();
+  row.innerHTML = `<span>Ääni</span><select id="voice">${vs.map(v => `<option ${cur && cur.name === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select><button class="small" id="vtest">▶ Kokeile</button>`;
+  $('voice').onchange = () => { localStorage.setItem('koira:djVoice', $('voice').value); test(); };
+  $('vtest').onclick = test;
+}
+function test() { djSay('Täällä DogFM, ja minä olen DJ Hännänheilutus. Kello on ' + djFill('{klo}', null) + '.', true); }
+$('dj').checked = st.dj;
+$('dj').onchange = () => { st.dj = $('dj').checked; localStorage.setItem('koira:dj', st.dj ? '1' : '0'); if (!st.dj && 'speechSynthesis' in window) { speechSynthesis.cancel(); st.duck = false; applyVol(); } };
+if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = paintVoices; }
+paintVoices();
+
+load().then(() => sync());
+setInterval(sync, 1000);
+setInterval(load, 10 * 60 * 1000); // päivitä soittolista ja kellon ero välillä
+</script>
+</body>
+</html>
