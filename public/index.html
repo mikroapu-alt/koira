@@ -1413,20 +1413,27 @@ function renderGame(conn) {
   // Suoraehdotus: aina kun suoran voi pelata, nappi ehdottaa sitä (valttisuoraa ei koskaan ehdoteta)
   let contRun = null, contLabel = 'Suora', contRuns = [];
   const runFrom = (suit, from) => { const run = []; for (let r = from; ; r++) { const c = g.hand.find(x => x.s === suit && x.r === r); if (!c) break; run.push(c); } return run; };
+  let trumpRunOK = false; // kakkosesta alkavalla valttisuoralla saa lyödä minkä tahansa muun maan kortin
   if (myTurn && g.phase === 'p2' && g.sequences && !g.mustTake) {
     const T = g.trump.s;
     if (t && t.plays.length) {
       // jatka pöydän kakkosesta alkavaa suoraa
       if (chain) { const run = runFrom(chain.s, chain.r + 1); if (run.length >= 2) contRuns.push(run); }
+      // valttisuora toisten päälle, kun pöydän päällimmäinen kortti ei ole valttia
+      const lastCs = t.plays[t.plays.length - 1].cards, top = lastCs[lastCs.length - 1];
+      if (top && top.s !== T) {
+        const tr = runFrom(T, 2);
+        if (tr.length >= 2) { trumpRunOK = true; if (!contRuns.some(r => r[0].id === tr[0].id)) contRuns.push(tr); }
+      }
     } else {
-      // tikin aloitus: kaikki kakkosesta alkavat suorat – pelaaja valitsee, minkä lyö; valttisuora viimeisenä
+      // tikin aloitus: kakkosesta alkavat suorat – valttisuoraa ei ehdoteta tyhjään pöytään (sen voi silti valita käsin)
       for (const su of ['S', 'H', 'D', 'C']) {
+        if (su === T) continue;
         const run = runFrom(su, 2);
         if (run.length >= 2) contRuns.push(run);
       }
-      contRuns.sort((a, b) => (a[0].s === T) - (b[0].s === T) || b.length - a.length);
+      contRuns.sort((a, b) => b.length - a.length);
     }
-    contRuns = contRuns.filter(run => run[0].s !== T); // valttisuoraa ei ehdoteta napilla (sen voi silti valita käsin)
     contRun = contRuns[0] || null;
   }
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
@@ -1488,7 +1495,7 @@ function renderGame(conn) {
   document.getElementById('hand').onclick = e => {
     const el = e.target.closest('.card'); if (!el || !myTurn) return;
     const id = el.dataset.id;
-    const leading = g.phase === 'p2' && g.sequences && (!(t && t.plays.length) || topIsTwo || !!contRun);
+    const leading = g.phase === 'p2' && g.sequences && (!(t && t.plays.length) || topIsTwo || !!contRun || trumpRunOK);
     if (!leading) selected = selected[0] === id ? [] : [id];
     else selected = selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id];
     render();
