@@ -1416,7 +1416,7 @@ function renderGame(conn) {
   if (myTurn && g.phase === 'p2' && g.sequences && !g.mustTake) {
     const T = g.trump.s;
     if (t && t.plays.length) {
-      // jatka pöydän kakkosesta alkavaa suoraa (valttisuora näytetään punareunaisena)
+      // jatka pöydän kakkosesta alkavaa suoraa
       if (chain) { const run = runFrom(chain.s, chain.r + 1); if (run.length >= 2) contRuns.push(run); }
     } else {
       // tikin aloitus: kaikki kakkosesta alkavat suorat – pelaaja valitsee, minkä lyö; valttisuora viimeisenä
@@ -1426,6 +1426,7 @@ function renderGame(conn) {
       }
       contRuns.sort((a, b) => (a[0].s === T) - (b[0].s === T) || b.length - a.length);
     }
+    contRuns = contRuns.filter(run => run[0].s !== T); // valttisuoraa ei ehdoteta napilla (sen voi silti valita käsin)
     contRun = contRuns[0] || null;
   }
   const slot = (show, html) => show ? html : html.replace('<button', '<button tabindex="-1" aria-hidden="true" disabled class="slot-hidden"');
